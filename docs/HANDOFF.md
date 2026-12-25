@@ -1,0 +1,87 @@
+# 專案交接 (`pyramid-solitaire`)
+
+> 最後更新：2026-12-25
+> 當前版號：`v001`（本機 Git 初始提交完成，**暫緩 `gh repo create` 待冷卻期結束統一補發布**）
+
+## 目標與使用情境
+- 撲克牌類家族第 21 款作品「金字塔接龍 (Pyramid Solitaire Classic)」：全球四大單人紙牌之一，28 張 7 層金字塔全正面朝上＋24 張牌庫／翻牌堆，點選兩張解鎖牌合 **13** 消除（**K** 單張直接消除）。
+- 支援全裝置（手機直向 `390×844` 零溢出 7 列滿版＋底部 3 輕分頁；桌機 `1280×800` 單頁雙欄）。
+
+## 使用者已確認的偏好、專案例外及原因
+- **單人紙牌專案例外**（沿用 `solitaire` / `freecell` / `spider-solitaire` 核准範式，已記錄於 `AGENTS.md` 與 `docs/KNOWLEDGE.md`）：
+  - 免除多人 AI 補位、同機防偷窺、線上 P2P 與 Mental Poker SRA 加密。
+  - 改以「保證可解種子編號局（Winning Deals）＋每日挑戰連結與 QR 分享競速（同副牌比步數、分數與時間）」落實社交互動。
+- **純休閒免費、零賭博邊界**：僅虛擬計分。
+- **統一用語**：`↶ 悔棋 │ ↷ 前進`（禁用「重做」）；輔助評估開啟不稱「讓子」。
+- **R042 ＋全站意見許願箱**：頂列純文字 `v001 by TaiOne`；「？」說明底部保留 `查看 TaiOne 的其他應用程式 ↗` 與低調 `回報問題／建議／敲碗` 連結（`offline.html` 保留並列入精確前綴白名單）。
+
+## 檔案分工、資料保存、版本與快取機制
+- `pyramid-core.js`：純規則核心（無 DOM）、7 層金字塔座標、變體規則編解碼（`r=p.2.w.0`）、保證可解種子池（80 pyramid + 40 all52）、10 題經典配對順序題庫、`PYRAMID-RECORD v1`（FNV-1a 校驗）。
+- `pyramid-ai.js`：嚴格公平視野 `Lv.1–Lv.6` 提示引擎與記憶化 DFS 精確求解器（不偷窺未翻牌庫，記住已重翻牌庫順序）。
+- `poker-cards.js` / `qr.js`：共用純 SVG 大角標四色撲克牌與離線 QR 產生器。
+- `app.js`：UI 互動控制器（安全儲存包裝 `pyramid-solitaire:prefs:v1` / `stats:v1` / `state:v1`、單擊唯一目標自動配對、合法配對高亮、可點擊紀錄瞬跳、動態自適應 7 列幾何尺寸）。
+- `locales.js`：18 語系（含 `feedbackLink` 翻譯；中文先判 `-hant`/`-hans` 再判地區）。
+- `site.js` / `download.js` / `versions.js` / `sw.js`：瀏覽器與主畫面安裝版快取隔離、GoatCounter（`/pyramid-solitaire/`）、`Ctrl+S`/`⌘S` 離線下載、歷史版本隨選讀取。
+
+## 單檔離線版產生與驗收、授權和素材來源
+- `node tools/offline.mjs` 產出零外部依賴 `offline.html`（含完整 MIT `LICENSE`、`version.js`、R042 與 `feedbackLink` 精確白名單）。
+- 圖示 `icons/app-{180,192,512}.png` 由 `tools/gen-icons.mjs` 原創生成。
+- 授權：MIT License © 2026 TaiOne。
+
+## 本次更新的通用偏好與範本同步狀態
+- 已完整對齊最新 `webapp-kit` 規範（含「全站統一意見與許願箱入口」新規定與 `stability-lint` / `stability-smoke` 檢查）。
+
+## 共用 webApps.html 與 GitHub 公開 webApps 目錄各自的登記及驗收狀態
+- Local `webApps.html`：待冷卻期統一發布流程登記／刷新。
+- GitHub 公開 `webApps` 目錄：尚未建立遠端儲存庫與發布，待補建倉後透過 `publish-app.mjs` 投遞或同步。
+
+## 本機預覽、測試、建置及發布指令
+```powershell
+cd C:\projects\webApp\pyramid-solitaire
+node tools/offline.mjs
+node tools/preview.mjs 4173
+node --test tools/verify.mjs
+node ..\webapp-kit\tools\stability-lint.mjs pyramid-solitaire
+node ..\webapp-kit\tools\stability-smoke.mjs pyramid-solitaire --no-slot
+node tools/test-differential.mjs
+node tools/test-properties.mjs
+node tools/calibrate-levels.mjs --deals 80
+node tools/test-mutation.mjs
+node tools/test-record-share.mjs
+node tools/test-e2e-edge.mjs
+```
+
+### 一鍵補發布指令（待 GitHub 建倉冷卻期結束後由總控窗口執行）
+```powershell
+cd C:\projects\webApp\pyramid-solitaire
+gh repo create peterkuo/pyramid-solitaire --public --source=. --remote=origin --push
+gh api -X POST repos/peterkuo/pyramid-solitaire/pages -f "source[branch]=main" -f "source[path]=/"
+gh repo edit peterkuo/pyramid-solitaire --description "Classic Pyramid Solitaire — pair to 13, winning deals, daily QR race, Lv.1–6 fair solver hints, 10 puzzles, 18 languages, offline HTML." --homepage "https://peterkuo.github.io/pyramid-solitaire/"
+# 等待 Pages 部署完成後，從 C:\projects\webApp 執行公開目錄同步：
+cd C:\projects\webApp
+node .\webapp-kit\tools\publish-app.mjs pyramid-solitaire --sync --queue
+# 並補登 Local 測試清單：
+cd C:\projects\webApp\webapp-kit
+node tools/catalog.mjs --add pyramid-solitaire "金字塔接龍"
+node tools/catalog.mjs --refresh
+```
+
+## GitHub 儲存庫、分支、Pages 來源、正式網址
+- 預期儲存庫：`https://github.com/peterkuo/pyramid-solitaire`（**尚未建立**）
+- 本機分支：`main`（已完成初始提交，工作區乾淨）
+- 預期 Pages 來源：`main` 根目錄
+- 預期正式網址：`https://peterkuo.github.io/pyramid-solitaire/`
+
+## 如何查核線上版本與本機待發布內容
+- 尚未推送至 GitHub；本機待發布版本為 `v001`。
+
+## 統計、搜尋驗證及索引狀態
+- GoatCounter 端點已內建（`https://taione.goatcounter.com/count`，固定路徑 `/pyramid-solitaire/`，模擬驗證通過；待上線實測）。
+- Search Console 與主站 Sitemap：待首次上線並同步 `webApps` 後觸發。
+
+## 已測項目與結果、實機待測項目
+- **已測全過（詳見 `AUDIT_REPORT.md`）**：Gate 1 差分（85,669 次檢查）、Gate 2 不變量／題庫陷阱／零偷窺隔離（210 次）、Gate 3 L1–L6 校準（`18.8%→90.0%`，L6 P95 `0.37ms`）、Gate 4 定向突變（`12/12 KILLED`）、Gate 5 種子／每日／牌譜／分享、Gate 6a `verify.mjs`（`16/16`）、Gate 6b `stability-lint`（`0/0`）、Gate 6c `stability-smoke`（`5/5`）、Gate 6d Edge CDP 雙視窗 E2E（桌機／手機 `0px` 溢出、`7cols=49px`、`pz10` 通關、QR `<svg>`、`reserve`/`de`/`ar`/離線全過、`0` error）。
+- **待實機與線上驗證**：iPhone/iPad Safari 與 Android Chrome 實體觸控／加入主畫面／安全區、線上 Pages 部署、GoatCounter 實送、公開目錄同步與手機掃正式 QR。
+
+## 已知限制與下一步
+- 無阻礙項；冷卻期解除後執行上方一鍵補發布指令即可上線並同步 `webApps`。
