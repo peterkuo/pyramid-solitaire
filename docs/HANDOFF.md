@@ -85,3 +85,9 @@ node tools/catalog.mjs --refresh
 
 ## 已知限制與下一步
 - 無阻礙項；冷卻期解除後執行上方一鍵補發布指令即可上線並同步 `webApps`。
+
+## 補推與公開上架紀錄（2026-12-26）
+- **GitHub 儲存庫**：[peterkuo/pyramid-solitaire](https://github.com/peterkuo/pyramid-solitaire)（public，`main`）
+- **正式網址 / Pages**：[https://peterkuo.github.io/pyramid-solitaire/](https://peterkuo.github.io/pyramid-solitaire/)（`main` / `/` 已啟用）
+- **交付版本**：`v001`（程式提交 `a3ec8bb05179841b27ffc412ff3f64a14b8861d9`，純交接紀錄不升版）
+- **公開目錄佇列**：已投遞進 `webapp-kit` `directory-queue`，待全批補推完成後合批同步至 `webApps`。
