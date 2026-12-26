@@ -91,3 +91,24 @@ node tools/catalog.mjs --refresh
 - **正式網址 / Pages**：[https://peterkuo.github.io/pyramid-solitaire/](https://peterkuo.github.io/pyramid-solitaire/)（`main` / `/` 已啟用）
 - **交付版本**：`v001`（程式提交 `a3ec8bb05179841b27ffc412ff3f64a14b8861d9`，純交接紀錄不升版）
 - **公開目錄佇列**：已投遞進 `webapp-kit` `directory-queue`，待全批補推完成後合批同步至 `webApps`。
+
+## 七點式靜態審查與 1,000 局無頭壓測（2026-12-26）
+- **單人紙牌範圍**：依核准專案例外，P2P 多人項目略過，聚焦核心狀態機、公平視野過濾（`getVisibleState`）、序列化／重連還原與 `app.js` 統計鎖定。
+- **最小局部 Diff 修復（7 處）**：
+  1. `pyramid-core.js` `slotCard` / `slotOrder`：加上 `/^p(?:0|[1-9]\d?)$/` 正規檢查，杜絕 `'p'`（`Number('') === 0`）、`'p00'`、`'p 0'` 等別名穿透並繞過 `a === b`。
+  2. `pyramid-core.js` `getVisibleState`：歸零 `s.seed = 0`，避免過濾快照殘留牌組種子側通道。
+  3. `pyramid-core.js` `resolveDealSeed` / `exportRecord` / `importRecord`：阻擋 `boolean` 與 `Infinity` 等非有限數值穿透。
+  4. `pyramid-ai.js` `stateKey`：`redeals < 0`（無限重翻）固定鍵值為 `'inf'`，避免記憶化因遞增 `redealsUsed` 失效。
+  5. `app.js` `restoreSessionSnapshot`：修正 `idx: 0` 被 `Number(snap.idx) || ...` 覆寫回終局之錯誤，並限定 `mode`、排除布林與越界 `seed`、防 `Infinity` 秒數。
+  6. `app.js` `ioImportBtn`：匯入牌譜同步 `gameRecorded = Boolean(curState()?.won)`（防漏計／重複計勝）並補呼叫 `saveSessionSnapshot()`。
+  7. `app.js` `sanitizeBucket` / `ioDownloadBtn` / `cleanup()`：消毒損毀統計數值、下載後釋放 `ObjectURL`，並於 `pagehide`/`pageshow` 集中清理／恢復計時器。
+- **驗證結果（全 0 error）**：
+  - `node tools/offline.mjs`：已重建 `offline.html`
+  - `node tools/state-test.mjs`：`PASS: [pyramid-solitaire] 1000 games, 0 errors`（涵蓋 10% 重複 `reqId` 冪等、10% 舊 `seq` 亂序丟棄、5% `controllerEpoch` 切換、每 5 步 JSON 序列化往返與 `getVisibleState` 零洩漏、52 張守恆與每 100 局記憶體穩定，外加 R1–R6 回歸斷言）
+  - `node --test tools/verify.mjs`：`16/16 pass`
+  - `node C:\projects\webApp\webapp-kit\tools\stability-lint.mjs C:\projects\webApp\pyramid-solitaire`：`0 error(s), 0 warn(s)`
+  - `node tools/test-differential.mjs`：`85669 checks, 0 mismatches`
+  - `node tools/test-properties.mjs`：`10/10 puzzles, 25 winning seeds, 210 zero-peek isolation checks OK`
+  - `node tools/test-mutation.mjs`：`12/12 KILLED (100%)`
+  - `node tools/test-record-share.mjs`：`PASS`
+- **新增 KNOWN_BUGS 候選**：無（本次命中均對應既有 `#10`、`#13`、`#17`、`#20`、`#21`）。

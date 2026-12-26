@@ -145,7 +145,10 @@
 
   function resolveDealSeed(requestedSeed, rules) {
     const r = normalizeRules(rules);
-    const raw = Math.max(1, Math.min(999999999, Math.floor(Number(requestedSeed) || 1001)));
+    const num = typeof requestedSeed === 'boolean' ? 1001 : Number(requestedSeed);
+    const raw = Number.isFinite(num)
+      ? Math.max(1, Math.min(999999999, Math.floor(num || 1001)))
+      : 1001;
     if (r.dealMode === 'winning') {
       const pool = r.winMode === 'all52' ? WINNING_SEEDS_ALL52 : WINNING_SEEDS_PYRAMID;
       if (pool.includes(raw)) return raw;
@@ -448,6 +451,7 @@
     for (let i = 0; i < len - known; i++) {
       s.stock[i] = -1;
     }
+    s.seed = 0;
     return s;
   }
 
@@ -484,6 +488,7 @@
     if (slot === 'w') return st.waste.length > 0 ? st.waste[st.waste.length - 1] : -1;
     if (slot === 'r') return st.rules.reserve ? st.reserveCard : -1;
     if (slot[0] === 'p') {
+      if (!/^p(?:0|[1-9]\d?)$/.test(slot)) return -1;
       const idx = Number(slot.slice(1));
       if (Number.isInteger(idx) && idx >= 0 && idx < 28 && isExposedIndex(st.pyramid, idx)) {
         return st.pyramid[idx];
@@ -497,6 +502,7 @@
     if (slot === 's') return 29;
     if (slot === 'w') return 30;
     if (typeof slot === 'string' && slot[0] === 'p') {
+      if (!/^p(?:0|[1-9]\d?)$/.test(slot)) return 99;
       const n = Number(slot.slice(1));
       if (Number.isInteger(n) && n >= 0 && n < 28) return n;
     }
@@ -795,8 +801,10 @@
     if (initState.dailyKey) lines.push(`daily=${initState.dailyKey}`);
     if (initState.puzzleId) lines.push(`puzzle=${initState.puzzleId}`);
     lines.push(`rules=${encodeRules(initState.rules)}`);
-    lines.push(`elapsed=${Math.max(0, Math.floor(Number(m.elapsedSec) || 0))}`);
-    lines.push(`score=${Math.max(0, Math.floor(Number(m.score) || 0))}`);
+    const safeElapsed = Number.isFinite(Number(m.elapsedSec)) ? Math.max(0, Math.floor(Number(m.elapsedSec))) : 0;
+    const safeScore = Number.isFinite(Number(m.score)) ? Math.max(0, Math.floor(Number(m.score))) : 0;
+    lines.push(`elapsed=${safeElapsed}`);
+    lines.push(`score=${safeScore}`);
     lines.push(`moves=${(moveHistory || []).map(moveToToken).join(' ')}`);
     const body = lines.join('\n');
     return body + '\nchecksum=' + fnv1a(body);
@@ -850,8 +858,8 @@
     return {
       init,
       states,
-      elapsedSec: Math.max(0, Math.floor(Number(kv.elapsed) || 0)),
-      recordedScore: Math.max(0, Math.floor(Number(kv.score) || 0))
+      elapsedSec: Number.isFinite(Number(kv.elapsed)) ? Math.max(0, Math.floor(Number(kv.elapsed))) : 0,
+      recordedScore: Number.isFinite(Number(kv.score)) ? Math.max(0, Math.floor(Number(kv.score))) : 0
     };
   }
 

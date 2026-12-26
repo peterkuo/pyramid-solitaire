@@ -2822,7 +2822,10 @@ if (typeof module !== 'undefined' && module.exports) {
 
   function resolveDealSeed(requestedSeed, rules) {
     const r = normalizeRules(rules);
-    const raw = Math.max(1, Math.min(999999999, Math.floor(Number(requestedSeed) || 1001)));
+    const num = typeof requestedSeed === 'boolean' ? 1001 : Number(requestedSeed);
+    const raw = Number.isFinite(num)
+      ? Math.max(1, Math.min(999999999, Math.floor(num || 1001)))
+      : 1001;
     if (r.dealMode === 'winning') {
       const pool = r.winMode === 'all52' ? WINNING_SEEDS_ALL52 : WINNING_SEEDS_PYRAMID;
       if (pool.includes(raw)) return raw;
@@ -3125,6 +3128,7 @@ if (typeof module !== 'undefined' && module.exports) {
     for (let i = 0; i < len - known; i++) {
       s.stock[i] = -1;
     }
+    s.seed = 0;
     return s;
   }
 
@@ -3161,6 +3165,7 @@ if (typeof module !== 'undefined' && module.exports) {
     if (slot === 'w') return st.waste.length > 0 ? st.waste[st.waste.length - 1] : -1;
     if (slot === 'r') return st.rules.reserve ? st.reserveCard : -1;
     if (slot[0] === 'p') {
+      if (!/^p(?:0|[1-9]\d?)$/.test(slot)) return -1;
       const idx = Number(slot.slice(1));
       if (Number.isInteger(idx) && idx >= 0 && idx < 28 && isExposedIndex(st.pyramid, idx)) {
         return st.pyramid[idx];
@@ -3174,6 +3179,7 @@ if (typeof module !== 'undefined' && module.exports) {
     if (slot === 's') return 29;
     if (slot === 'w') return 30;
     if (typeof slot === 'string' && slot[0] === 'p') {
+      if (!/^p(?:0|[1-9]\d?)$/.test(slot)) return 99;
       const n = Number(slot.slice(1));
       if (Number.isInteger(n) && n >= 0 && n < 28) return n;
     }
@@ -3472,8 +3478,10 @@ if (typeof module !== 'undefined' && module.exports) {
     if (initState.dailyKey) lines.push(`daily=${initState.dailyKey}`);
     if (initState.puzzleId) lines.push(`puzzle=${initState.puzzleId}`);
     lines.push(`rules=${encodeRules(initState.rules)}`);
-    lines.push(`elapsed=${Math.max(0, Math.floor(Number(m.elapsedSec) || 0))}`);
-    lines.push(`score=${Math.max(0, Math.floor(Number(m.score) || 0))}`);
+    const safeElapsed = Number.isFinite(Number(m.elapsedSec)) ? Math.max(0, Math.floor(Number(m.elapsedSec))) : 0;
+    const safeScore = Number.isFinite(Number(m.score)) ? Math.max(0, Math.floor(Number(m.score))) : 0;
+    lines.push(`elapsed=${safeElapsed}`);
+    lines.push(`score=${safeScore}`);
     lines.push(`moves=${(moveHistory || []).map(moveToToken).join(' ')}`);
     const body = lines.join('\n');
     return body + '\nchecksum=' + fnv1a(body);
@@ -3527,8 +3535,8 @@ if (typeof module !== 'undefined' && module.exports) {
     return {
       init,
       states,
-      elapsedSec: Math.max(0, Math.floor(Number(kv.elapsed) || 0)),
-      recordedScore: Math.max(0, Math.floor(Number(kv.score) || 0))
+      elapsedSec: Number.isFinite(Number(kv.elapsed)) ? Math.max(0, Math.floor(Number(kv.elapsed))) : 0,
+      recordedScore: Number.isFinite(Number(kv.score)) ? Math.max(0, Math.floor(Number(kv.score))) : 0
     };
   }
 
@@ -3642,7 +3650,8 @@ if (typeof module !== 'undefined' && module.exports) {
     }
     const stockKey = st.stock.join(',');
     const wasteKey = st.waste.join(',');
-    return `${pBits}|${st.reserveCard}|${st.redealsUsed}|${stockKey}|${wasteKey}`;
+    const redealKey = st.rules && st.rules.redeals < 0 ? 'inf' : st.redealsUsed;
+    return `${pBits}|${st.reserveCard}|${redealKey}|${stockKey}|${wasteKey}`;
   }
 
   // Exact solver for a full or known state (used for puzzle verification, Winning Deals mining, and optional full-deck analysis).
@@ -4284,11 +4293,24 @@ if (typeof module !== 'undefined' && module.exports) {
   function emptyBucket() {
     return { played: 0, wins: 0, streak: 0, bestStreak: 0, bestMoves: null, bestScore: null };
   }
+  function sanitizeBucket(raw) {
+    const obj = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const nonNegInt = (v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : 0);
+    const optInt = (v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null);
+    return {
+      played: nonNegInt(obj.played),
+      wins: nonNegInt(obj.wins),
+      streak: nonNegInt(obj.streak),
+      bestStreak: nonNegInt(obj.bestStreak),
+      bestMoves: optInt(obj.bestMoves),
+      bestScore: optInt(obj.bestScore)
+    };
+  }
   const savedStats = storeGet(STORAGE_STATS, {});
   const stats = {
     schemaVersion: 1,
-    pyramid: { ...emptyBucket(), ...(savedStats.pyramid || {}) },
-    all52: { ...emptyBucket(), ...(savedStats.all52 || {}) }
+    pyramid: sanitizeBucket(savedStats.pyramid),
+    all52: sanitizeBucket(savedStats.all52)
   };
 
   // Live game session state
@@ -4540,11 +4562,13 @@ if (typeof module !== 'undefined' && module.exports) {
       let init;
       if (snap.mode === 'daily' && /^\d{8}$/.test(String(snap.dailyKey || ''))) {
         init = Core.createGame({ dailyKey: snap.dailyKey, rules });
-      } else {
-        const seed = Number(snap.seed);
-        if (!Number.isInteger(seed) || seed < 1) return false;
+      } else if (snap.mode === 'deal') {
+        const seed = typeof snap.seed === 'boolean' ? NaN : Number(snap.seed);
+        if (!Number.isInteger(seed) || seed < 1 || seed > 999999999) return false;
         init = Core.createGame({ seed, rules: { ...rules, dealMode: 'random' } });
         init.rules = rules;
+      } else {
+        return false;
       }
       const states = [init];
       let cur = init;
@@ -4556,8 +4580,9 @@ if (typeof module !== 'undefined' && module.exports) {
       }
       historyStates = states;
       historyMoves = snap.moves;
-      historyIdx = Math.max(0, Math.min(states.length - 1, Number(snap.idx) || states.length - 1));
-      elapsedSec = Math.max(0, Number(snap.elapsedSec) || 0);
+      const rawIdx = typeof snap.idx === 'number' && Number.isInteger(snap.idx) ? snap.idx : states.length - 1;
+      historyIdx = Math.max(0, Math.min(states.length - 1, rawIdx));
+      elapsedSec = Number.isFinite(Number(snap.elapsedSec)) ? Math.max(0, Math.floor(Number(snap.elapsedSec))) : 0;
       gameRecorded = Boolean(snap.recorded);
       return true;
     } catch {
@@ -4576,6 +4601,10 @@ if (typeof module !== 'undefined' && module.exports) {
   }
   function stopTimer() {
     if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
+  }
+  function cleanup() {
+    stopTimer();
+    if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
   }
 
   function clearSelectionAndHint() {
@@ -5433,10 +5462,12 @@ if (typeof module !== 'undefined' && module.exports) {
     $('ioCopyBtn').addEventListener('click', () => copyText($('ioTextarea').value));
     $('ioDownloadBtn').addEventListener('click', () => {
       const blob = new Blob([$('ioTextarea').value], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.setAttribute('href', URL.createObjectURL(blob));
+      a.setAttribute('href', url);
       a.download = `pyramid-deal-${curState().seed}.txt`;
       a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
     $('ioImportBtn').addEventListener('click', () => {
       try {
@@ -5445,8 +5476,10 @@ if (typeof module !== 'undefined' && module.exports) {
         historyMoves = res.states.slice(1).map(s => s.lastMove);
         historyIdx = res.states.length - 1;
         elapsedSec = res.elapsedSec;
+        gameRecorded = Boolean(curState()?.won);
         clearSelectionAndHint();
         lastEval = null;
+        saveSessionSnapshot();
         $('ioStatus').textContent = t('recordLoaded');
         $('ioStatus').style.color = '#1f6440';
         renderAll();
@@ -5483,6 +5516,8 @@ if (typeof module !== 'undefined' && module.exports) {
     });
 
     window.addEventListener('resize', () => updatePyramidGeometry());
+    window.addEventListener('pagehide', cleanup);
+    window.addEventListener('pageshow', ev => { if (ev?.persisted && historyStates.length) startTimer(); });
     window.addEventListener('hashchange', () => {
       const parsed = Core.parseShareHash(location.hash);
       if (!parsed) return;

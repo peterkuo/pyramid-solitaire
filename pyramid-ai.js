@@ -17,7 +17,8 @@
     }
     const stockKey = st.stock.join(',');
     const wasteKey = st.waste.join(',');
-    return `${pBits}|${st.reserveCard}|${st.redealsUsed}|${stockKey}|${wasteKey}`;
+    const redealKey = st.rules && st.rules.redeals < 0 ? 'inf' : st.redealsUsed;
+    return `${pBits}|${st.reserveCard}|${redealKey}|${stockKey}|${wasteKey}`;
   }
 
   // Exact solver for a full or known state (used for puzzle verification, Winning Deals mining, and optional full-deck analysis).

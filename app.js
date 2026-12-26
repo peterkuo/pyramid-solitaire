@@ -54,11 +54,24 @@
   function emptyBucket() {
     return { played: 0, wins: 0, streak: 0, bestStreak: 0, bestMoves: null, bestScore: null };
   }
+  function sanitizeBucket(raw) {
+    const obj = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const nonNegInt = (v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : 0);
+    const optInt = (v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null);
+    return {
+      played: nonNegInt(obj.played),
+      wins: nonNegInt(obj.wins),
+      streak: nonNegInt(obj.streak),
+      bestStreak: nonNegInt(obj.bestStreak),
+      bestMoves: optInt(obj.bestMoves),
+      bestScore: optInt(obj.bestScore)
+    };
+  }
   const savedStats = storeGet(STORAGE_STATS, {});
   const stats = {
     schemaVersion: 1,
-    pyramid: { ...emptyBucket(), ...(savedStats.pyramid || {}) },
-    all52: { ...emptyBucket(), ...(savedStats.all52 || {}) }
+    pyramid: sanitizeBucket(savedStats.pyramid),
+    all52: sanitizeBucket(savedStats.all52)
   };
 
   // Live game session state
@@ -310,11 +323,13 @@
       let init;
       if (snap.mode === 'daily' && /^\d{8}$/.test(String(snap.dailyKey || ''))) {
         init = Core.createGame({ dailyKey: snap.dailyKey, rules });
-      } else {
-        const seed = Number(snap.seed);
-        if (!Number.isInteger(seed) || seed < 1) return false;
+      } else if (snap.mode === 'deal') {
+        const seed = typeof snap.seed === 'boolean' ? NaN : Number(snap.seed);
+        if (!Number.isInteger(seed) || seed < 1 || seed > 999999999) return false;
         init = Core.createGame({ seed, rules: { ...rules, dealMode: 'random' } });
         init.rules = rules;
+      } else {
+        return false;
       }
       const states = [init];
       let cur = init;
@@ -326,8 +341,9 @@
       }
       historyStates = states;
       historyMoves = snap.moves;
-      historyIdx = Math.max(0, Math.min(states.length - 1, Number(snap.idx) || states.length - 1));
-      elapsedSec = Math.max(0, Number(snap.elapsedSec) || 0);
+      const rawIdx = typeof snap.idx === 'number' && Number.isInteger(snap.idx) ? snap.idx : states.length - 1;
+      historyIdx = Math.max(0, Math.min(states.length - 1, rawIdx));
+      elapsedSec = Number.isFinite(Number(snap.elapsedSec)) ? Math.max(0, Math.floor(Number(snap.elapsedSec))) : 0;
       gameRecorded = Boolean(snap.recorded);
       return true;
     } catch {
@@ -346,6 +362,10 @@
   }
   function stopTimer() {
     if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
+  }
+  function cleanup() {
+    stopTimer();
+    if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
   }
 
   function clearSelectionAndHint() {
@@ -1203,10 +1223,12 @@
     $('ioCopyBtn').addEventListener('click', () => copyText($('ioTextarea').value));
     $('ioDownloadBtn').addEventListener('click', () => {
       const blob = new Blob([$('ioTextarea').value], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.setAttribute('href', URL.createObjectURL(blob));
+      a.setAttribute('href', url);
       a.download = `pyramid-deal-${curState().seed}.txt`;
       a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
     $('ioImportBtn').addEventListener('click', () => {
       try {
@@ -1215,8 +1237,10 @@
         historyMoves = res.states.slice(1).map(s => s.lastMove);
         historyIdx = res.states.length - 1;
         elapsedSec = res.elapsedSec;
+        gameRecorded = Boolean(curState()?.won);
         clearSelectionAndHint();
         lastEval = null;
+        saveSessionSnapshot();
         $('ioStatus').textContent = t('recordLoaded');
         $('ioStatus').style.color = '#1f6440';
         renderAll();
@@ -1253,6 +1277,8 @@
     });
 
     window.addEventListener('resize', () => updatePyramidGeometry());
+    window.addEventListener('pagehide', cleanup);
+    window.addEventListener('pageshow', ev => { if (ev?.persisted && historyStates.length) startTimer(); });
     window.addEventListener('hashchange', () => {
       const parsed = Core.parseShareHash(location.hash);
       if (!parsed) return;
