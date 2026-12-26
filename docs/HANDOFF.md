@@ -1,7 +1,7 @@
 # 專案交接 (`pyramid-solitaire`)
 
-> 最後更新：2026-12-25
-> 當前版號：`v001`（本機 Git 初始提交完成，**暫緩 `gh repo create` 待冷卻期結束統一補發布**）
+> 最後更新：2026-12-26
+> 當前版號：`v002`（依 `docs/REVIEW.md` 完成 Top 3 與關鍵 Bug 修繕，已推送 `origin/main`）
 
 ## 目標與使用情境
 - 撲克牌類家族第 21 款作品「金字塔接龍 (Pyramid Solitaire Classic)」：全球四大單人紙牌之一，28 張 7 層金字塔全正面朝上＋24 張牌庫／翻牌堆，點選兩張解鎖牌合 **13** 消除（**K** 單張直接消除）。
@@ -112,3 +112,16 @@ node tools/catalog.mjs --refresh
   - `node tools/test-mutation.mjs`：`12/12 KILLED (100%)`
   - `node tools/test-record-share.mjs`：`PASS`
 - **新增 KNOWN_BUGS 候選**：無（本次命中均對應既有 `#10`、`#13`、`#17`、`#20`、`#21`）。
+
+## 依 `docs/REVIEW.md` 修繕紀錄（`v002`，2026-12-26）
+- **P0 統計與防誤觸（R099）**：
+  - 修復 `app.js` `recordOutcomeIfFinished()` 與新增 `recordAbandonIfInProgress()`：死局（`isDeadlock`）或中途主動開新局／重玩（`moves > 0 && !won`）皆正確計入 `played++` 並歸零 `streak`，消除勝率永久 100% 漏洞。
+  - `#resetStatsBtn` 改為 3 秒兩段式確認（`.confirming`）；進行中（`moves >= 5`）按 `↺ New` 改為 3.5 秒兩段式確認並搭配 Top-Layer Toast（R098）提示。
+- **P1 資訊架構重整與規則邊界修正（R100）**：
+  - 將 `#levelSelect`（`Lv.1–6`）移出 `.topbar` 改置於 `◎ Eval` 面板標題列，手機 `.topbar` 恢復俐落單行。
+  - 將 `#dailyBtn`（每日挑戰）與 `#puzzleBtn`（10 題經典謎題）移出 `Move Record` 標題列，升級至 `☰ Mode` 頂端雙捷徑卡；`Move Record` 僅留 `Replay Deal` 與 `Save / Load`。
+  - 桌面端隱藏牌桌底欄重複的 `Undo` / `New`，手機端保留並放大 `.felt-btn` 至 `min-height: 44px`；移除 `#modeDialog` 與 `#helpDialog` 重複的外觀設定表單。
+  - 修正 `#dealJumpBtn` 不再永久篡改 `prefs.rules.dealMode`、`dealCursor` 持久化，以及 `1 pass` 下不誤標為 `Winning`（改標 `Unverified`）。
+- **P2 手感與視覺打磨**：
+  - 補齊鍵盤快捷鍵（`Space`/`D` 抽牌或重翻、`H` 提示、`Esc` 取消選牌／清除提示）、`#stockSlot` 牌庫疊層陰影、`linen` 主題鎖定牌對比與誤點微震提示、`#shareDialog` 一鍵「複製戰績文案」按鈕，並同步更新 `locales.js` 18 語系與重建 `offline.html`。
+- **全套驗收（全過，0 error）**：`verify.mjs`（16/16）、`stability-lint`（0 error / 0 warn）、`stability-smoke`（5/5）、`state-test.mjs`（1000 games, 0 errors）、`test-differential.mjs`（85,669 checks）、`test-properties.mjs`（210 checks）、`test-record-share.mjs`、`test-mutation.mjs`（12/12 KILLED）、`test-e2e-edge.mjs`（桌機／手機 0px 溢出、7cols=49px、0 error）。

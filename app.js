@@ -48,6 +48,7 @@
     fourColor: Boolean(savedPrefs.fourColor),
     smartTap: savedPrefs.smartTap !== false,
     level: Math.max(1, Math.min(6, Math.round(Number(savedPrefs.level) || 6))),
+    dealCursor: Math.max(0, Math.floor(Number(savedPrefs.dealCursor) || 0)),
     rules: Core.normalizeRules(savedPrefs.rules || Core.DEFAULT_RULES)
   };
 
@@ -87,8 +88,9 @@
   let elapsedSec = 0;
   let timerHandle = null;
   let gameRecorded = false;
-  let dealCursor = 0;
   let toastTimer = null;
+  let resetConfirmTimer = null;
+  let newConfirmTimer = null;
 
   const $ = id => document.getElementById(id);
   const el = {
@@ -284,15 +286,9 @@
 
   function applyAppearance() {
     document.documentElement.dataset.felt = prefs.felt;
-    for (const id of ['feltSelect', 'helpFeltSelect']) {
-      if ($(id)) $(id).value = prefs.felt;
-    }
-    for (const id of ['fourColorToggle', 'helpFourColor']) {
-      if ($(id)) $(id).checked = prefs.fourColor;
-    }
-    for (const id of ['smartTapToggle', 'helpSmartTap']) {
-      if ($(id)) $(id).checked = prefs.smartTap;
-    }
+    if ($('helpFeltSelect')) $('helpFeltSelect').value = prefs.felt;
+    if ($('helpFourColor')) $('helpFourColor').checked = prefs.fourColor;
+    if ($('helpSmartTap')) $('helpSmartTap').checked = prefs.smartTap;
   }
 
   function savePrefs() {
@@ -366,6 +362,35 @@
   function cleanup() {
     stopTimer();
     if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+    clearResetConfirm();
+    clearNewConfirm();
+  }
+
+  function clearResetConfirm() {
+    if (resetConfirmTimer) { clearTimeout(resetConfirmTimer); resetConfirmTimer = null; }
+    if (el.resetStatsBtn) {
+      el.resetStatsBtn.classList.remove('confirming');
+      el.resetStatsBtn.textContent = t('resetStats');
+    }
+  }
+
+  function clearNewConfirm() {
+    if (newConfirmTimer) { clearTimeout(newConfirmTimer); newConfirmTimer = null; }
+    for (const btn of [el.newRoundBtn, el.tableNewBtn]) {
+      if (!btn) continue;
+      btn.classList.remove('confirming');
+      btn.textContent = t('newRound');
+    }
+  }
+
+  function recordAbandonIfInProgress() {
+    const st = curState();
+    if (!st || gameRecorded || st.mode === 'puzzle' || st.won || st.moves <= 0) return;
+    gameRecorded = true;
+    const bucket = st.rules.winMode === 'all52' ? stats.all52 : stats.pyramid;
+    bucket.played++;
+    bucket.streak = 0;
+    storeSet(STORAGE_STATS, stats);
   }
 
   function clearSelectionAndHint() {
@@ -375,6 +400,8 @@
   }
 
   function startGame(opts) {
+    recordAbandonIfInProgress();
+    clearNewConfirm();
     clearSelectionAndHint();
     const init = Core.createGame(opts);
     historyStates = [init];
@@ -396,12 +423,29 @@
     }
     if (r.dealMode === 'winning') {
       const pool = r.winMode === 'all52' ? Core.WINNING_SEEDS_ALL52 : Core.WINNING_SEEDS_PYRAMID;
-      dealCursor = (dealCursor + 1) % pool.length;
-      startGame({ seed: pool[dealCursor], rules: r });
+      prefs.dealCursor = (prefs.dealCursor + 1) % pool.length;
+      savePrefs();
+      startGame({ seed: pool[prefs.dealCursor], rules: r });
     } else {
       const randomSeed = Math.floor(Math.random() * 899999) + 10000;
       startGame({ seed: randomSeed, rules: r });
     }
+  }
+
+  function requestNewDeal() {
+    const st = curState();
+    if (st && st.moves >= 5 && !st.won && !Core.isDeadlock(st) && !newConfirmTimer) {
+      for (const btn of [el.newRoundBtn, el.tableNewBtn]) {
+        if (!btn) continue;
+        btn.classList.add('confirming');
+        btn.textContent = t('confirmNew');
+      }
+      showToast(t('confirmNewToast'));
+      newConfirmTimer = setTimeout(clearNewConfirm, 3500);
+      return;
+    }
+    clearNewConfirm();
+    startNewDeal();
   }
 
   function startDaily() {
@@ -412,6 +456,8 @@
   function replayCurrentDeal() {
     const init = historyStates[0];
     if (!init) return;
+    recordAbandonIfInProgress();
+    clearNewConfirm();
     clearSelectionAndHint();
     historyStates = [Core.cloneState(init)];
     historyMoves = [];
@@ -425,16 +471,21 @@
   }
 
   function recordOutcomeIfFinished(st) {
-    if (gameRecorded || st.mode === 'puzzle') return;
+    if (gameRecorded || !st || st.mode === 'puzzle') return;
+    const bucket = st.rules.winMode === 'all52' ? stats.all52 : stats.pyramid;
     if (st.won) {
       gameRecorded = true;
-      const bucket = st.rules.winMode === 'all52' ? stats.all52 : stats.pyramid;
       bucket.played++;
       bucket.wins++;
       bucket.streak++;
       if (bucket.streak > bucket.bestStreak) bucket.bestStreak = bucket.streak;
       if (bucket.bestMoves === null || st.moves < bucket.bestMoves) bucket.bestMoves = st.moves;
       if (bucket.bestScore === null || st.score > bucket.bestScore) bucket.bestScore = st.score;
+      storeSet(STORAGE_STATS, stats);
+    } else if (Core.isDeadlock(st)) {
+      gameRecorded = true;
+      bucket.played++;
+      bucket.streak = 0;
       storeSet(STORAGE_STATS, stats);
     }
   }
@@ -604,7 +655,9 @@
   function ruleSummaryText(r) {
     const w = r.winMode === 'all52' ? t('tagAll52') : t('tagClear28');
     const p = r.redeals < 0 ? t('tagPassInf') : (r.redeals === 0 ? t('tagPass1') : t('tagPasses', { n: r.redeals + 1 }));
-    const d = r.dealMode === 'random' ? t('tagRandom') : t('tagWinning');
+    const d = r.dealMode === 'random'
+      ? t('tagRandom')
+      : (r.redeals === 0 ? t('tagUnverified') : t('tagWinning'));
     return r.reserve ? `${w} · ${p} · ${d} · ${t('tagReserve')}` : `${w} · ${p} · ${d}`;
   }
 
@@ -708,15 +761,26 @@
           if (selectedSlot === slot) btn.classList.add('selected');
           if (partners.has(slot)) btn.classList.add('match-target');
           if (hintedSlots.has(slot)) btn.classList.add('hinted');
-          btn.disabled = !exposed || st.won;
+          btn.disabled = st.won;
+          if (!exposed) btn.setAttribute('aria-disabled', 'true');
           btn.setAttribute('aria-label', `${Cards.cardLabel(cardId)} ${exposed ? '' : '(locked)'}`.trim());
           btn.innerHTML = Cards.renderCardSVG(cardId, {
             fourColor: prefs.fourColor,
             selected: selectedSlot === slot,
             hinted: partners.has(slot) || hintedSlots.has(slot)
           });
-          if (exposed && !st.won) {
-            btn.addEventListener('click', () => handleSlotClick(slot));
+          if (!st.won) {
+            if (exposed) {
+              btn.addEventListener('click', () => handleSlotClick(slot));
+            } else {
+              btn.addEventListener('click', () => {
+                btn.classList.remove('shake');
+                void btn.offsetWidth;
+                btn.classList.add('shake');
+                setTimeout(() => btn.classList.remove('shake'), 260);
+                showToast(t('lockedCardHint'));
+              });
+            }
           }
           cell.append(btn);
         }
@@ -790,9 +854,11 @@
   }
 
   function renderDockSlot(btn, cardId, count, slot, partners, won) {
-    btn.classList.remove('selected', 'match-target', 'hinted', 'empty-slot');
+    btn.classList.remove('selected', 'match-target', 'hinted', 'empty-slot', 'has-stack', 'deep-stack');
     if (cardId >= 0) {
       btn.disabled = won;
+      if (slot === 's' && count > 1) btn.classList.add('has-stack');
+      if (slot === 's' && count >= 8) btn.classList.add('deep-stack');
       if (selectedSlot === slot) btn.classList.add('selected');
       if (partners.has(slot)) btn.classList.add('match-target');
       if (hintedSlots.has(slot)) btn.classList.add('hinted');
@@ -978,11 +1044,16 @@
     $('rRedeals').value = String(r.redeals);
     $('rDealMode').value = r.dealMode;
     $('rReserve').checked = Boolean(r.reserve);
-    $('smartTapToggle').checked = prefs.smartTap;
-    $('feltSelect').value = prefs.felt;
-    $('fourColorToggle').checked = prefs.fourColor;
     $('dealJumpInput').value = String(curState()?.seed || 1003);
     $('modeDialog').showModal();
+  }
+
+  function buildResultSummaryText(st) {
+    const dealLabel = st.mode === 'puzzle'
+      ? (Core.findPuzzle(st.puzzleId) ? t(Core.findPuzzle(st.puzzleId).titleKey) : st.puzzleId)
+      : (st.mode === 'daily' ? `${t('modeDaily')} ${st.dailyKey}` : `#${st.seed}`);
+    const key = st.won ? 'resultSummaryWon' : 'resultSummaryPlay';
+    return `${t(key, { deal: dealLabel, moves: st.moves, time: formatTime(elapsedSec), score: st.score })}\n${buildShareUrlForState(st)}`;
   }
 
   function buildShareUrlForState(st) {
@@ -1117,7 +1188,7 @@
 
     el.tableUndoBtn.addEventListener('click', undoMove);
     el.tableHintBtn.addEventListener('click', triggerHint);
-    el.tableNewBtn.addEventListener('click', () => startNewDeal());
+    el.tableNewBtn.addEventListener('click', requestNewDeal);
     el.tableModeBtn.addEventListener('click', openModeDialog);
     $('puzzleHintBtn').addEventListener('click', triggerHint);
 
@@ -1137,7 +1208,7 @@
       renderActionButtons();
       if (evalEnabled) switchViewTab('eval');
     });
-    el.newRoundBtn.addEventListener('click', () => startNewDeal());
+    el.newRoundBtn.addEventListener('click', requestNewDeal);
     el.modeBtn.addEventListener('click', openModeDialog);
 
     // Side tabs & mobile tabs
@@ -1148,12 +1219,26 @@
       b.addEventListener('click', () => switchViewTab(b.dataset.tabTarget));
     });
 
-    // Record shortcuts
-    $('dailyBtn').addEventListener('click', startDaily);
+    // Featured modes & Record shortcuts
+    $('dailyBtn').addEventListener('click', () => {
+      if ($('modeDialog')?.open) $('modeDialog').close();
+      startDaily();
+      switchViewTab('table');
+    });
     $('replayDealBtn').addEventListener('click', replayCurrentDeal);
     $('ioBtn').addEventListener('click', openIODialog);
-    $('puzzleBtn').addEventListener('click', openPuzzleDialog);
+    $('puzzleBtn').addEventListener('click', () => {
+      if ($('modeDialog')?.open) $('modeDialog').close();
+      openPuzzleDialog();
+    });
     el.resetStatsBtn.addEventListener('click', () => {
+      if (!resetConfirmTimer) {
+        el.resetStatsBtn.classList.add('confirming');
+        el.resetStatsBtn.textContent = t('confirmReset');
+        resetConfirmTimer = setTimeout(clearResetConfirm, 3000);
+        return;
+      }
+      clearResetConfirm();
       stats.pyramid = emptyBucket();
       stats.all52 = emptyBucket();
       storeSet(STORAGE_STATS, stats);
@@ -1176,29 +1261,20 @@
         dealMode: $('rDealMode').value,
         reserve: $('rReserve').checked
       });
-      prefs.smartTap = $('smartTapToggle').checked;
-      prefs.felt = $('feltSelect').value;
-      prefs.fourColor = $('fourColorToggle').checked;
       savePrefs();
-      applyAppearance();
       $('modeDialog').close();
       startNewDeal();
     });
     $('dealJumpBtn').addEventListener('click', () => {
       const n = Math.max(1, Math.min(999999999, Math.floor(Number($('dealJumpInput').value) || 1003)));
-      prefs.rules = Core.normalizeRules({
+      const jumpRules = Core.normalizeRules({
         winMode: $('rWinMode').value,
         redeals: Number($('rRedeals').value),
         dealMode: 'random',
         reserve: $('rReserve').checked
       });
-      savePrefs();
       $('modeDialog').close();
-      startGame({ seed: n, rules: prefs.rules });
-    });
-    $('modeDailyBtn').addEventListener('click', () => {
-      $('modeDialog').close();
-      startDaily();
+      startGame({ seed: n, rules: jumpRules });
     });
 
     // Live appearance syncing inside Help dialog
@@ -1238,6 +1314,7 @@
         historyIdx = res.states.length - 1;
         elapsedSec = res.elapsedSec;
         gameRecorded = Boolean(curState()?.won);
+        if (!gameRecorded && curState() && Core.isDeadlock(curState())) gameRecorded = true;
         clearSelectionAndHint();
         lastEval = null;
         saveSessionSnapshot();
@@ -1253,6 +1330,10 @@
 
     // Share dialog buttons
     $('shareCopyLinkBtn').addEventListener('click', () => copyText($('shareUrlInput').value));
+    $('shareCopySummaryBtn').addEventListener('click', () => {
+      const st = curState();
+      if (st) copyText(buildResultSummaryText(st));
+    });
     $('shareCopyRecordBtn').addEventListener('click', () => {
       const rec = Core.exportRecord(historyStates[0], historyMoves.slice(0, historyIdx), { elapsedSec, score: curState().score });
       copyText(rec);
@@ -1262,10 +1343,12 @@
       navigator.share({ title: t('appTitle'), url: $('shareUrlInput').value }).catch(() => {});
     });
 
-    // Global keyboard shortcuts (? help, Esc close dialogs)
+    // Global keyboard shortcuts (? help, Ctrl+Z/Y undo/forward, Space/D draw, H hint, Esc clear selection)
     document.addEventListener('keydown', e => {
       if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-      if (e.key === '?' && !e.ctrlKey && !e.metaKey) {
+      const hasOpenDialog = Boolean(document.querySelector('dialog[open]'));
+      if (e.key === '?' && !e.ctrlKey && !e.metaKey && !hasOpenDialog) {
+        applyAppearance();
         $('helpDialog').showModal();
       } else if (e.key === 'z' && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
         e.preventDefault();
@@ -1273,6 +1356,17 @@
       } else if ((e.key === 'y' && (e.ctrlKey || e.metaKey)) || (e.key === 'z' && (e.ctrlKey || e.metaKey) && e.shiftKey)) {
         e.preventDefault();
         forwardMove();
+      } else if (!hasOpenDialog && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.key === ' ' || e.key === 'd' || e.key === 'D') {
+          e.preventDefault();
+          handleDrawOrRecycle();
+        } else if (e.key === 'h' || e.key === 'H') {
+          e.preventDefault();
+          triggerHint();
+        } else if (e.key === 'Escape' && (selectedSlot || hintedSlots.size > 0 || hintDraw)) {
+          clearSelectionAndHint();
+          renderTableOnly();
+        }
       }
     });
 

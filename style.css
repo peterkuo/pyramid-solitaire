@@ -135,7 +135,7 @@ button, select, input, textarea { font: inherit; color: inherit; }
   max-width: 100%;
   cursor: pointer;
 }
-.level-select { min-width: 74px; }
+.level-select { min-width: 68px; height: 30px; font-size: 0.76rem; padding: 0 6px; }
 .lang-select { min-width: 114px; white-space: nowrap; }
 .icon-btn {
   width: 36px;
@@ -289,8 +289,27 @@ button, select, input, textarea { font: inherit; color: inherit; }
   transition: transform 0.12s ease, filter 0.12s ease;
 }
 .pyr-card-btn.locked {
-  filter: brightness(0.76) saturate(0.76);
-  cursor: default;
+  filter: brightness(0.74) saturate(0.72);
+  cursor: not-allowed;
+}
+html[data-felt="linen"] .pyr-card-btn.locked {
+  filter: brightness(0.66) saturate(0.55) contrast(0.86);
+}
+html[data-felt="linen"] .pyr-card-btn.locked::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  background: rgba(44, 42, 38, 0.14);
+  pointer-events: none;
+}
+.pyr-card-btn.shake {
+  animation: card-shake 0.24s ease-in-out;
+}
+@keyframes card-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
 }
 .pyr-card-btn.exposed {
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.34));
@@ -394,6 +413,12 @@ button, select, input, textarea { font: inherit; color: inherit; }
   font-size: 0.72rem;
   font-weight: 600;
 }
+#stockSlot.has-stack {
+  box-shadow: 2px 2px 0 #355246, 4px 4px 0 #e6dfd1;
+}
+#stockSlot.deep-stack {
+  box-shadow: 2px 2px 0 #355246, 4px 4px 0 #e6dfd1, 6px 6px 0 #263d34;
+}
 .dock-card-slot.reserve-slot.empty-slot::after {
   content: "+";
   font-size: 1.4rem;
@@ -461,6 +486,12 @@ button, select, input, textarea { font: inherit; color: inherit; }
 }
 .felt-btn:disabled { opacity: 0.42; cursor: not-allowed; }
 .mobile-only-btn { display: none; }
+#tableUndoBtn, #tableNewBtn { display: none; }
+.confirming {
+  border-color: var(--danger) !important;
+  color: var(--danger) !important;
+  background: #fcebe9 !important;
+}
 
 .mobile-eval-bar {
   font-size: 0.74rem;
@@ -637,6 +668,7 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .move-log li.current { background: #e1ede6; font-weight: 700; }
 
 /* Evaluation Panel */
+.eval-head-right { display: flex; align-items: center; gap: 6px; }
 .status-pill {
   font-size: 0.7rem;
   padding: 1px 7px;
@@ -785,6 +817,24 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .dialog-head h2 { margin: 0; font-size: 1.05rem; }
 .dialog-scroll { max-height: calc(100dvh - 150px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 2px; }
 .form-section h3 { margin: 0 0 6px; font-size: 0.9rem; color: var(--accent); }
+.mode-quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.quick-mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 52px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--accent);
+  background: var(--bg);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.quick-mode-card:hover { background: var(--surface-2); }
+.quick-mode-card strong { font-size: 0.9rem; color: var(--accent); }
+.quick-mode-card span { font-size: 0.74rem; color: var(--muted); }
 .rules-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .field-check { display: flex; flex-direction: column; gap: 3px; font-size: 0.82rem; }
 .switch-row { display: flex; align-items: center; gap: 7px; font-size: 0.82rem; cursor: pointer; }
@@ -868,12 +918,12 @@ button, select, input, textarea { font: inherit; color: inherit; }
 
 /* Mobile <= 959px: Full-Viewport 7-Col Pyramid + 3 Lightweight Tabs (0px horizontal overflow) */
 @media (max-width: 959px) {
-  .topbar { flex-wrap: wrap; padding: 4px 8px 6px; gap: 5px; }
-  .brand-row { width: 100%; justify-content: flex-start; gap: 6px; }
-  .app-title { font-size: 0.98rem; }
-  .top-controls { width: 100%; justify-content: space-between; }
-  .level-select { flex: 0 0 auto; min-width: 70px; }
-  .lang-select { flex: 1 1 auto; min-width: 7.4rem; white-space: nowrap; }
+  .topbar { flex-wrap: nowrap; padding: 4px 8px 6px; gap: 6px; }
+  .brand-row { flex: 1 1 auto; justify-content: flex-start; gap: 5px; }
+  .app-title { font-size: 0.94rem; overflow: hidden; text-overflow: ellipsis; }
+  .version-tag { display: none; }
+  .top-controls { width: auto; gap: 4px; }
+  .lang-select { min-width: 0; max-width: 98px; padding: 0 4px; font-size: 0.78rem; }
 
   .workspace { grid-template-columns: minmax(0, 1fr); padding: 4px 6px 6px; gap: 0; }
   .pane-side { display: none; }
@@ -896,14 +946,15 @@ button, select, input, textarea { font: inherit; color: inherit; }
   .workspace[data-tab="eval"] .panel-eval { display: flex !important; }
 
   .mobile-tabs { display: grid; }
-  .mobile-only-btn { display: inline-flex; align-items: center; }
+  .mobile-only-btn { display: inline-flex; align-items: center; justify-content: center; }
+  #tableUndoBtn, #tableNewBtn { display: inline-flex; align-items: center; justify-content: center; }
 
   .table-felt { padding: 7px 5px 8px; border-radius: 10px; gap: 6px; }
   .hud-group { gap: 3px; }
   .hud-pill { padding: 1px 5px; font-size: 0.68rem; }
   .pyramid-dock { gap: 10px; }
   .draw-btn { min-height: 44px; min-width: 70px; padding: 0 10px; font-size: 0.8rem; }
-  .felt-btn { min-height: 36px; padding: 0 9px; font-size: 0.76rem; }
+  .felt-btn { min-height: 44px; padding: 0 9px; font-size: 0.78rem; flex: 1 1 0; justify-content: center; }
   .rules-grid, .puzzle-list { grid-template-columns: minmax(0, 1fr); }
   .side-toolbar { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 1fr); }
   .tool-btn { font-size: 0.72rem; padding: 0 4px; }
@@ -912,4 +963,5 @@ button, select, input, textarea { font: inherit; color: inherit; }
 
 @media (prefers-reduced-motion: reduce) {
   .felt-btn, .act-btn, .tool-btn, .pyr-card-btn, .dock-card-slot { transition: none !important; }
+  .pyr-card-btn.shake { animation: none !important; }
 }

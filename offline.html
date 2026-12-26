@@ -149,7 +149,7 @@ button, select, input, textarea { font: inherit; color: inherit; }
   max-width: 100%;
   cursor: pointer;
 }
-.level-select { min-width: 74px; }
+.level-select { min-width: 68px; height: 30px; font-size: 0.76rem; padding: 0 6px; }
 .lang-select { min-width: 114px; white-space: nowrap; }
 .icon-btn {
   width: 36px;
@@ -303,8 +303,27 @@ button, select, input, textarea { font: inherit; color: inherit; }
   transition: transform 0.12s ease, filter 0.12s ease;
 }
 .pyr-card-btn.locked {
-  filter: brightness(0.76) saturate(0.76);
-  cursor: default;
+  filter: brightness(0.74) saturate(0.72);
+  cursor: not-allowed;
+}
+html[data-felt="linen"] .pyr-card-btn.locked {
+  filter: brightness(0.66) saturate(0.55) contrast(0.86);
+}
+html[data-felt="linen"] .pyr-card-btn.locked::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  background: rgba(44, 42, 38, 0.14);
+  pointer-events: none;
+}
+.pyr-card-btn.shake {
+  animation: card-shake 0.24s ease-in-out;
+}
+@keyframes card-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
 }
 .pyr-card-btn.exposed {
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.34));
@@ -408,6 +427,12 @@ button, select, input, textarea { font: inherit; color: inherit; }
   font-size: 0.72rem;
   font-weight: 600;
 }
+#stockSlot.has-stack {
+  box-shadow: 2px 2px 0 #355246, 4px 4px 0 #e6dfd1;
+}
+#stockSlot.deep-stack {
+  box-shadow: 2px 2px 0 #355246, 4px 4px 0 #e6dfd1, 6px 6px 0 #263d34;
+}
 .dock-card-slot.reserve-slot.empty-slot::after {
   content: "+";
   font-size: 1.4rem;
@@ -475,6 +500,12 @@ button, select, input, textarea { font: inherit; color: inherit; }
 }
 .felt-btn:disabled { opacity: 0.42; cursor: not-allowed; }
 .mobile-only-btn { display: none; }
+#tableUndoBtn, #tableNewBtn { display: none; }
+.confirming {
+  border-color: var(--danger) !important;
+  color: var(--danger) !important;
+  background: #fcebe9 !important;
+}
 
 .mobile-eval-bar {
   font-size: 0.74rem;
@@ -651,6 +682,7 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .move-log li.current { background: #e1ede6; font-weight: 700; }
 
 /* Evaluation Panel */
+.eval-head-right { display: flex; align-items: center; gap: 6px; }
 .status-pill {
   font-size: 0.7rem;
   padding: 1px 7px;
@@ -799,6 +831,24 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .dialog-head h2 { margin: 0; font-size: 1.05rem; }
 .dialog-scroll { max-height: calc(100dvh - 150px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 2px; }
 .form-section h3 { margin: 0 0 6px; font-size: 0.9rem; color: var(--accent); }
+.mode-quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.quick-mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 52px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--accent);
+  background: var(--bg);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.quick-mode-card:hover { background: var(--surface-2); }
+.quick-mode-card strong { font-size: 0.9rem; color: var(--accent); }
+.quick-mode-card span { font-size: 0.74rem; color: var(--muted); }
 .rules-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .field-check { display: flex; flex-direction: column; gap: 3px; font-size: 0.82rem; }
 .switch-row { display: flex; align-items: center; gap: 7px; font-size: 0.82rem; cursor: pointer; }
@@ -882,12 +932,12 @@ button, select, input, textarea { font: inherit; color: inherit; }
 
 /* Mobile <= 959px: Full-Viewport 7-Col Pyramid + 3 Lightweight Tabs (0px horizontal overflow) */
 @media (max-width: 959px) {
-  .topbar { flex-wrap: wrap; padding: 4px 8px 6px; gap: 5px; }
-  .brand-row { width: 100%; justify-content: flex-start; gap: 6px; }
-  .app-title { font-size: 0.98rem; }
-  .top-controls { width: 100%; justify-content: space-between; }
-  .level-select { flex: 0 0 auto; min-width: 70px; }
-  .lang-select { flex: 1 1 auto; min-width: 7.4rem; white-space: nowrap; }
+  .topbar { flex-wrap: nowrap; padding: 4px 8px 6px; gap: 6px; }
+  .brand-row { flex: 1 1 auto; justify-content: flex-start; gap: 5px; }
+  .app-title { font-size: 0.94rem; overflow: hidden; text-overflow: ellipsis; }
+  .version-tag { display: none; }
+  .top-controls { width: auto; gap: 4px; }
+  .lang-select { min-width: 0; max-width: 98px; padding: 0 4px; font-size: 0.78rem; }
 
   .workspace { grid-template-columns: minmax(0, 1fr); padding: 4px 6px 6px; gap: 0; }
   .pane-side { display: none; }
@@ -910,14 +960,15 @@ button, select, input, textarea { font: inherit; color: inherit; }
   .workspace[data-tab="eval"] .panel-eval { display: flex !important; }
 
   .mobile-tabs { display: grid; }
-  .mobile-only-btn { display: inline-flex; align-items: center; }
+  .mobile-only-btn { display: inline-flex; align-items: center; justify-content: center; }
+  #tableUndoBtn, #tableNewBtn { display: inline-flex; align-items: center; justify-content: center; }
 
   .table-felt { padding: 7px 5px 8px; border-radius: 10px; gap: 6px; }
   .hud-group { gap: 3px; }
   .hud-pill { padding: 1px 5px; font-size: 0.68rem; }
   .pyramid-dock { gap: 10px; }
   .draw-btn { min-height: 44px; min-width: 70px; padding: 0 10px; font-size: 0.8rem; }
-  .felt-btn { min-height: 36px; padding: 0 9px; font-size: 0.76rem; }
+  .felt-btn { min-height: 44px; padding: 0 9px; font-size: 0.78rem; flex: 1 1 0; justify-content: center; }
   .rules-grid, .puzzle-list { grid-template-columns: minmax(0, 1fr); }
   .side-toolbar { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 1fr); }
   .tool-btn { font-size: 0.72rem; padding: 0 4px; }
@@ -926,6 +977,7 @@ button, select, input, textarea { font: inherit; color: inherit; }
 
 @media (prefers-reduced-motion: reduce) {
   .felt-btn, .act-btn, .tool-btn, .pyr-card-btn, .dock-card-slot { transition: none !important; }
+  .pyr-card-btn.shake { animation: none !important; }
 }
 </style>
 </head>
@@ -936,10 +988,9 @@ button, select, input, textarea { font: inherit; color: inherit; }
       <div class="brand-row">
         <h1 id="appTitle" class="app-title" data-text="appTitle">Pyramid Solitaire Classic</h1>
         <span id="modeBadge" class="mode-badge">Deal #1003</span>
-        <span id="version" class="version-tag" dir="ltr">v001 by TaiOne</span>
+        <span id="version" class="version-tag" dir="ltr">v002 by TaiOne</span>
       </div>
       <div class="top-controls">
-        <select id="levelSelect" class="ctrl-select level-select" aria-label="Hint Engine Level"></select>
         <select id="language" class="ctrl-select lang-select" aria-label="Language"></select>
         <button id="shareBtn" type="button" class="icon-btn" aria-label="Share" aria-haspopup="dialog" title="Share">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1070,10 +1121,8 @@ button, select, input, textarea { font: inherit; color: inherit; }
           <div class="card-head">
             <h2 data-text="moveRecord">Move Record</h2>
             <div class="head-actions">
-              <button id="dailyBtn" type="button" class="mini-btn" data-text="dailyBtn">Daily</button>
               <button id="replayDealBtn" type="button" class="mini-btn" data-text="replayDeal">Replay Deal</button>
               <button id="ioBtn" type="button" class="mini-btn" aria-haspopup="dialog" data-text="recordIO">Save / Load</button>
-              <button id="puzzleBtn" type="button" class="mini-btn" aria-haspopup="dialog" data-text="puzzles">Puzzles</button>
             </div>
           </div>
           <ol id="moveLog" class="move-log" aria-live="off"></ol>
@@ -1083,7 +1132,10 @@ button, select, input, textarea { font: inherit; color: inherit; }
         <section class="side-card panel-eval" aria-label="Evaluation">
           <div class="card-head">
             <h2 data-text="evalTitle">◎ Evaluation</h2>
-            <span id="evalStatusTag" class="status-pill" data-text="evalOff">Off</span>
+            <div class="eval-head-right">
+              <select id="levelSelect" class="ctrl-select level-select" aria-label="Hint Engine Level"></select>
+              <span id="evalStatusTag" class="status-pill" data-text="evalOff">Off</span>
+            </div>
           </div>
           <label class="switch-row eval-solver-row">
             <input id="allowSolverToggle" type="checkbox">
@@ -1112,6 +1164,20 @@ button, select, input, textarea { font: inherit; color: inherit; }
     </div>
     <div class="dialog-scroll">
       <div class="form-section">
+        <h3 data-text="quickModesTitle">Featured Modes</h3>
+        <div class="mode-quick-grid">
+          <button id="dailyBtn" type="button" class="quick-mode-card">
+            <strong data-text="modeDaily">Daily</strong>
+            <span data-text="dailySub">Same pyramid · QR race</span>
+          </button>
+          <button id="puzzleBtn" type="button" class="quick-mode-card" aria-haspopup="dialog">
+            <strong data-text="puzzles">Puzzles</strong>
+            <span data-text="puzzleSub">10 pairing-order traps</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="form-section">
         <h3 data-text="ruleVariants">Game Rules</h3>
         <div class="rules-grid">
           <label class="field-check"><span data-text="ruleWinMode">Victory goal</span>
@@ -1135,7 +1201,6 @@ button, select, input, textarea { font: inherit; color: inherit; }
           </label>
           <label class="switch-row"><input id="rReserve" type="checkbox"><span data-text="ruleReserve">Relaxed / Giza 1-slot reserve</span></label>
         </div>
-        <label class="switch-row" style="margin-top:8px"><input id="smartTapToggle" type="checkbox"><span data-text="smartTapLabel">One-tap auto-pair when target is unique</span></label>
       </div>
 
       <div class="form-section">
@@ -1143,22 +1208,6 @@ button, select, input, textarea { font: inherit; color: inherit; }
         <div class="deal-jump-row">
           <input id="dealJumpInput" class="text-input" type="number" min="1" max="999999999" inputmode="numeric" placeholder="1003" aria-label="Deal number">
           <button id="dealJumpBtn" type="button" class="act-btn" data-text="dealJumpBtn">Go</button>
-          <button id="modeDailyBtn" type="button" class="act-btn" data-text="modeDaily">Daily</button>
-        </div>
-      </div>
-
-      <div class="form-section">
-        <h3 data-text="appearance">Appearance</h3>
-        <div class="rules-grid">
-          <label class="field-check"><span data-text="feltTheme">Table felt</span>
-            <select id="feltSelect" class="ctrl-select">
-              <option value="pine" data-text="feltPine">Pine Green</option>
-              <option value="linen" data-text="feltLinen">Warm Linen</option>
-              <option value="navy" data-text="feltNavy">Deep Navy</option>
-              <option value="dark" data-text="feltDark">Low-Glare Dark</option>
-            </select>
-          </label>
-          <label class="switch-row"><input id="fourColorToggle" type="checkbox"><span data-text="fourColor">4-Color suits (colorblind-friendly)</span></label>
         </div>
       </div>
     </div>
@@ -1209,6 +1258,7 @@ button, select, input, textarea { font: inherit; color: inherit; }
       <input id="shareUrlInput" class="text-input share-url" type="text" readonly aria-label="Share link">
       <div class="modal-actions wrap">
         <button id="shareCopyLinkBtn" type="button" class="act-btn primary" data-text="copyLink">Copy Link</button>
+        <button id="shareCopySummaryBtn" type="button" class="act-btn" data-text="copySummary">Copy Result</button>
         <button id="shareCopyRecordBtn" type="button" class="act-btn" data-text="copyRecord">Copy Record</button>
         <button id="shareNativeBtn" type="button" class="act-btn" data-text="nativeShare" hidden>System Share</button>
       </div>
@@ -1273,7 +1323,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.</pre></details>
         <a id="moreAppsLink" class="more-apps-link" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">Explore other apps by TaiOne ↗</a>
-        <a id="feedbackLink" class="feedback-link" href="https://peterkuo.github.io/webApps/feedback/?app=pyramid-solitaire&amp;v=v001&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedbackLink">Report issue / idea / wish</a>
+        <a id="feedbackLink" class="feedback-link" href="https://peterkuo.github.io/webApps/feedback/?app=pyramid-solitaire&amp;v=v002&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedbackLink">Report issue / idea / wish</a>
       </footer>
     </div>
   </dialog>
@@ -1293,7 +1343,7 @@ SOFTWARE.</pre></details>
   <!-- Non-shifting Top-Layer Manual Popover Toast -->
   <div id="appToast" class="app-toast" popover="manual" role="status" aria-live="polite"></div>
 <script>
-const RELEASE = 'v001';
+const RELEASE = 'v002';
 </script>
 <script>
 'use strict';
@@ -1377,7 +1427,7 @@ const messages = {
     "evalPyrLeft": "Pyramid Left",
     "evalFairTag": "Fair (no peeking)",
     "evalSolverTag": "Solver analysis",
-    "evalSolverToggle": "Allow full-deck solver check",
+    "evalSolverToggle": "Deep solvability check (uses unseen cards)",
     "evalStepBtn": "▶ Play 1 Step",
     "evalHintBtn": "Hint",
     "evalDeadlock": "⚠ Deadlock / unwinnable — consider Undo or Replay.",
@@ -1418,6 +1468,7 @@ const messages = {
     "tagPass1": "1 pass",
     "tagPassInf": "∞ passes",
     "tagWinning": "Winning",
+    "tagUnverified": "Unverified",
     "tagRandom": "Random",
     "tagReserve": "Reserve",
     "dealJumpLabel": "Jump to deal #",
@@ -1439,6 +1490,7 @@ const messages = {
     "recordError": "Invalid record: {err}",
     "copied": "Copied!",
     "copyLink": "Copy Link",
+    "copySummary": "Copy Result",
     "copyRecord": "Copy Record",
     "nativeShare": "System Share",
     "shareDescDeal": "Share Deal #{n} or scan QR to race on the exact same pyramid!",
@@ -1450,6 +1502,15 @@ const messages = {
     "pairedToast": "Cleared {pair}!",
     "selectedHint": "Pick a card summing to 13 with {card}.",
     "statsResetDone": "Statistics cleared.",
+    "confirmReset": "Confirm?",
+    "confirmNew": "New?",
+    "confirmNewToast": "Tap New again to abandon this game.",
+    "lockedCardHint": "Clear both cards beneath it first.",
+    "quickModesTitle": "Featured Modes",
+    "dailySub": "Same pyramid · QR race",
+    "puzzleSub": "10 pairing-order traps",
+    "resultSummaryWon": "Pyramid Solitaire · {deal} · Cleared in {moves} moves · {time} · Score {score}",
+    "resultSummaryPlay": "Pyramid Solitaire · {deal} · {moves} moves · {time} · Score {score}",
     "pz1Title": "Double 6 Trap",
     "pz1Goal": "Two exposed 6s tempt the waste 7 — only one keeps row 5 solvable.",
     "pz1Hint": "Pair ♦6 (left) with ♠7 instead of ♣6 (right), or use the top ♣5 first.",
@@ -1569,7 +1630,7 @@ const messages = {
     "evalPyrLeft": "金字塔剩餘",
     "evalFairTag": "公平模式（不偷窺未翻牌庫）",
     "evalSolverTag": "求解器分析",
-    "evalSolverToggle": "允許全牌庫求解器檢查",
+    "evalSolverToggle": "深度檢查是否必解（含未翻牌）",
     "evalStepBtn": "▶ 讓電腦走一步",
     "evalHintBtn": "提示",
     "evalDeadlock": "⚠ 死局警示：已無可通關配對，建議悔棋或重玩本局。",
@@ -1610,6 +1671,7 @@ const messages = {
     "tagPass1": "1 輪",
     "tagPassInf": "無限輪",
     "tagWinning": "可解局",
+    "tagUnverified": "未保證可解",
     "tagRandom": "隨機",
     "tagReserve": "暫存格",
     "dealJumpLabel": "跳至編號局 #",
@@ -1631,6 +1693,7 @@ const messages = {
     "recordError": "牌譜格式無效：{err}",
     "copied": "已複製！",
     "copyLink": "複製連結",
+    "copySummary": "複製戰績",
     "copyRecord": "複製牌譜",
     "nativeShare": "系統分享",
     "shareDescDeal": "分享編號局 #{n} 連結或 QR Code，與朋友挑戰同一座金字塔比步數、分數與時間！",
@@ -1642,6 +1705,15 @@ const messages = {
     "pairedToast": "已消除 {pair}！",
     "selectedHint": "請再點一張與 {card} 相加等於 13 的牌。",
     "statsResetDone": "累計戰績已歸零。",
+    "confirmReset": "確定歸零？",
+    "confirmNew": "確定重開？",
+    "confirmNewToast": "再按一次「新局」將放棄本局並開新局。",
+    "lockedCardHint": "需先清除下方兩張壓牌才能使用。",
+    "quickModesTitle": "招牌玩法",
+    "dailySub": "每日同副牌 · 掃 QR 競速",
+    "puzzleSub": "10 題經典配對順序陷阱",
+    "resultSummaryWon": "金字塔接龍 · {deal} · {moves} 步通關 · {time} · 得分 {score}",
+    "resultSummaryPlay": "金字塔接龍 · {deal} · 目前 {moves} 步 · {time} · 得分 {score}",
     "pz1Title": "雙六致命陷阱",
     "pz1Goal": "底層兩張 6 都能配翻牌 7，先消錯邊立刻死局！",
     "pz1Hint": "別急著消右側 ♣6，先解左側 ♦6 或搭頂牌 ♣5 破局。",
@@ -1761,7 +1833,7 @@ const messages = {
     "evalPyrLeft": "金字塔剩余",
     "evalFairTag": "公平模式（不偷窥未翻牌库）",
     "evalSolverTag": "求解器分析",
-    "evalSolverToggle": "允许全牌库求解器检查",
+    "evalSolverToggle": "深度检查是否必解（含未翻牌）",
     "evalStepBtn": "▶ 让电脑走一步",
     "evalHintBtn": "提示",
     "evalDeadlock": "⚠ 死局警示：已无可通关配对，建议悔棋或重玩本局。",
@@ -1802,6 +1874,7 @@ const messages = {
     "tagPass1": "1 轮",
     "tagPassInf": "无限轮",
     "tagWinning": "可解局",
+    "tagUnverified": "未保证可解",
     "tagRandom": "随机",
     "tagReserve": "暂存格",
     "dealJumpLabel": "跳至编号局 #",
@@ -1823,6 +1896,7 @@ const messages = {
     "recordError": "牌谱格式无效：{err}",
     "copied": "已复制！",
     "copyLink": "复制链接",
+    "copySummary": "复制战绩",
     "copyRecord": "复制牌谱",
     "nativeShare": "系统分享",
     "shareDescDeal": "分享编号局 #{n} 链接或 QR 码，与朋友挑战同一座金字塔比步数、分数与时间！",
@@ -1834,6 +1908,15 @@ const messages = {
     "pairedToast": "已消除 {pair}！",
     "selectedHint": "请再点一张与 {card} 相加等于 13 的牌。",
     "statsResetDone": "累计战绩已清零。",
+    "confirmReset": "确定清零？",
+    "confirmNew": "确定重开？",
+    "confirmNewToast": "再按一次“新局”将放弃本局并开新局。",
+    "lockedCardHint": "需先清除下方两张压牌才能使用。",
+    "quickModesTitle": "招牌玩法",
+    "dailySub": "每日同副牌 · 扫 QR 竞速",
+    "puzzleSub": "10 题经典配对顺序陷阱",
+    "resultSummaryWon": "金字塔接龙 · {deal} · {moves} 步通关 · {time} · 得分 {score}",
+    "resultSummaryPlay": "金字塔接龙 · {deal} · 当前 {moves} 步 · {time} · 得分 {score}",
     "pz1Title": "双六致命陷阱",
     "pz1Goal": "底层两张 6 都能配翻牌 7，先消错边立刻死局！",
     "pz1Hint": "别急着消右侧 ♣6，先解左侧 ♦6 或搭顶牌 ♣5 破局。",
@@ -4287,6 +4370,7 @@ if (typeof module !== 'undefined' && module.exports) {
     fourColor: Boolean(savedPrefs.fourColor),
     smartTap: savedPrefs.smartTap !== false,
     level: Math.max(1, Math.min(6, Math.round(Number(savedPrefs.level) || 6))),
+    dealCursor: Math.max(0, Math.floor(Number(savedPrefs.dealCursor) || 0)),
     rules: Core.normalizeRules(savedPrefs.rules || Core.DEFAULT_RULES)
   };
 
@@ -4326,8 +4410,9 @@ if (typeof module !== 'undefined' && module.exports) {
   let elapsedSec = 0;
   let timerHandle = null;
   let gameRecorded = false;
-  let dealCursor = 0;
   let toastTimer = null;
+  let resetConfirmTimer = null;
+  let newConfirmTimer = null;
 
   const $ = id => document.getElementById(id);
   const el = {
@@ -4523,15 +4608,9 @@ if (typeof module !== 'undefined' && module.exports) {
 
   function applyAppearance() {
     document.documentElement.dataset.felt = prefs.felt;
-    for (const id of ['feltSelect', 'helpFeltSelect']) {
-      if ($(id)) $(id).value = prefs.felt;
-    }
-    for (const id of ['fourColorToggle', 'helpFourColor']) {
-      if ($(id)) $(id).checked = prefs.fourColor;
-    }
-    for (const id of ['smartTapToggle', 'helpSmartTap']) {
-      if ($(id)) $(id).checked = prefs.smartTap;
-    }
+    if ($('helpFeltSelect')) $('helpFeltSelect').value = prefs.felt;
+    if ($('helpFourColor')) $('helpFourColor').checked = prefs.fourColor;
+    if ($('helpSmartTap')) $('helpSmartTap').checked = prefs.smartTap;
   }
 
   function savePrefs() {
@@ -4605,6 +4684,35 @@ if (typeof module !== 'undefined' && module.exports) {
   function cleanup() {
     stopTimer();
     if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+    clearResetConfirm();
+    clearNewConfirm();
+  }
+
+  function clearResetConfirm() {
+    if (resetConfirmTimer) { clearTimeout(resetConfirmTimer); resetConfirmTimer = null; }
+    if (el.resetStatsBtn) {
+      el.resetStatsBtn.classList.remove('confirming');
+      el.resetStatsBtn.textContent = t('resetStats');
+    }
+  }
+
+  function clearNewConfirm() {
+    if (newConfirmTimer) { clearTimeout(newConfirmTimer); newConfirmTimer = null; }
+    for (const btn of [el.newRoundBtn, el.tableNewBtn]) {
+      if (!btn) continue;
+      btn.classList.remove('confirming');
+      btn.textContent = t('newRound');
+    }
+  }
+
+  function recordAbandonIfInProgress() {
+    const st = curState();
+    if (!st || gameRecorded || st.mode === 'puzzle' || st.won || st.moves <= 0) return;
+    gameRecorded = true;
+    const bucket = st.rules.winMode === 'all52' ? stats.all52 : stats.pyramid;
+    bucket.played++;
+    bucket.streak = 0;
+    storeSet(STORAGE_STATS, stats);
   }
 
   function clearSelectionAndHint() {
@@ -4614,6 +4722,8 @@ if (typeof module !== 'undefined' && module.exports) {
   }
 
   function startGame(opts) {
+    recordAbandonIfInProgress();
+    clearNewConfirm();
     clearSelectionAndHint();
     const init = Core.createGame(opts);
     historyStates = [init];
@@ -4635,12 +4745,29 @@ if (typeof module !== 'undefined' && module.exports) {
     }
     if (r.dealMode === 'winning') {
       const pool = r.winMode === 'all52' ? Core.WINNING_SEEDS_ALL52 : Core.WINNING_SEEDS_PYRAMID;
-      dealCursor = (dealCursor + 1) % pool.length;
-      startGame({ seed: pool[dealCursor], rules: r });
+      prefs.dealCursor = (prefs.dealCursor + 1) % pool.length;
+      savePrefs();
+      startGame({ seed: pool[prefs.dealCursor], rules: r });
     } else {
       const randomSeed = Math.floor(Math.random() * 899999) + 10000;
       startGame({ seed: randomSeed, rules: r });
     }
+  }
+
+  function requestNewDeal() {
+    const st = curState();
+    if (st && st.moves >= 5 && !st.won && !Core.isDeadlock(st) && !newConfirmTimer) {
+      for (const btn of [el.newRoundBtn, el.tableNewBtn]) {
+        if (!btn) continue;
+        btn.classList.add('confirming');
+        btn.textContent = t('confirmNew');
+      }
+      showToast(t('confirmNewToast'));
+      newConfirmTimer = setTimeout(clearNewConfirm, 3500);
+      return;
+    }
+    clearNewConfirm();
+    startNewDeal();
   }
 
   function startDaily() {
@@ -4651,6 +4778,8 @@ if (typeof module !== 'undefined' && module.exports) {
   function replayCurrentDeal() {
     const init = historyStates[0];
     if (!init) return;
+    recordAbandonIfInProgress();
+    clearNewConfirm();
     clearSelectionAndHint();
     historyStates = [Core.cloneState(init)];
     historyMoves = [];
@@ -4664,16 +4793,21 @@ if (typeof module !== 'undefined' && module.exports) {
   }
 
   function recordOutcomeIfFinished(st) {
-    if (gameRecorded || st.mode === 'puzzle') return;
+    if (gameRecorded || !st || st.mode === 'puzzle') return;
+    const bucket = st.rules.winMode === 'all52' ? stats.all52 : stats.pyramid;
     if (st.won) {
       gameRecorded = true;
-      const bucket = st.rules.winMode === 'all52' ? stats.all52 : stats.pyramid;
       bucket.played++;
       bucket.wins++;
       bucket.streak++;
       if (bucket.streak > bucket.bestStreak) bucket.bestStreak = bucket.streak;
       if (bucket.bestMoves === null || st.moves < bucket.bestMoves) bucket.bestMoves = st.moves;
       if (bucket.bestScore === null || st.score > bucket.bestScore) bucket.bestScore = st.score;
+      storeSet(STORAGE_STATS, stats);
+    } else if (Core.isDeadlock(st)) {
+      gameRecorded = true;
+      bucket.played++;
+      bucket.streak = 0;
       storeSet(STORAGE_STATS, stats);
     }
   }
@@ -4843,7 +4977,9 @@ if (typeof module !== 'undefined' && module.exports) {
   function ruleSummaryText(r) {
     const w = r.winMode === 'all52' ? t('tagAll52') : t('tagClear28');
     const p = r.redeals < 0 ? t('tagPassInf') : (r.redeals === 0 ? t('tagPass1') : t('tagPasses', { n: r.redeals + 1 }));
-    const d = r.dealMode === 'random' ? t('tagRandom') : t('tagWinning');
+    const d = r.dealMode === 'random'
+      ? t('tagRandom')
+      : (r.redeals === 0 ? t('tagUnverified') : t('tagWinning'));
     return r.reserve ? `${w} · ${p} · ${d} · ${t('tagReserve')}` : `${w} · ${p} · ${d}`;
   }
 
@@ -4947,15 +5083,26 @@ if (typeof module !== 'undefined' && module.exports) {
           if (selectedSlot === slot) btn.classList.add('selected');
           if (partners.has(slot)) btn.classList.add('match-target');
           if (hintedSlots.has(slot)) btn.classList.add('hinted');
-          btn.disabled = !exposed || st.won;
+          btn.disabled = st.won;
+          if (!exposed) btn.setAttribute('aria-disabled', 'true');
           btn.setAttribute('aria-label', `${Cards.cardLabel(cardId)} ${exposed ? '' : '(locked)'}`.trim());
           btn.innerHTML = Cards.renderCardSVG(cardId, {
             fourColor: prefs.fourColor,
             selected: selectedSlot === slot,
             hinted: partners.has(slot) || hintedSlots.has(slot)
           });
-          if (exposed && !st.won) {
-            btn.addEventListener('click', () => handleSlotClick(slot));
+          if (!st.won) {
+            if (exposed) {
+              btn.addEventListener('click', () => handleSlotClick(slot));
+            } else {
+              btn.addEventListener('click', () => {
+                btn.classList.remove('shake');
+                void btn.offsetWidth;
+                btn.classList.add('shake');
+                setTimeout(() => btn.classList.remove('shake'), 260);
+                showToast(t('lockedCardHint'));
+              });
+            }
           }
           cell.append(btn);
         }
@@ -5029,9 +5176,11 @@ if (typeof module !== 'undefined' && module.exports) {
   }
 
   function renderDockSlot(btn, cardId, count, slot, partners, won) {
-    btn.classList.remove('selected', 'match-target', 'hinted', 'empty-slot');
+    btn.classList.remove('selected', 'match-target', 'hinted', 'empty-slot', 'has-stack', 'deep-stack');
     if (cardId >= 0) {
       btn.disabled = won;
+      if (slot === 's' && count > 1) btn.classList.add('has-stack');
+      if (slot === 's' && count >= 8) btn.classList.add('deep-stack');
       if (selectedSlot === slot) btn.classList.add('selected');
       if (partners.has(slot)) btn.classList.add('match-target');
       if (hintedSlots.has(slot)) btn.classList.add('hinted');
@@ -5217,11 +5366,16 @@ if (typeof module !== 'undefined' && module.exports) {
     $('rRedeals').value = String(r.redeals);
     $('rDealMode').value = r.dealMode;
     $('rReserve').checked = Boolean(r.reserve);
-    $('smartTapToggle').checked = prefs.smartTap;
-    $('feltSelect').value = prefs.felt;
-    $('fourColorToggle').checked = prefs.fourColor;
     $('dealJumpInput').value = String(curState()?.seed || 1003);
     $('modeDialog').showModal();
+  }
+
+  function buildResultSummaryText(st) {
+    const dealLabel = st.mode === 'puzzle'
+      ? (Core.findPuzzle(st.puzzleId) ? t(Core.findPuzzle(st.puzzleId).titleKey) : st.puzzleId)
+      : (st.mode === 'daily' ? `${t('modeDaily')} ${st.dailyKey}` : `#${st.seed}`);
+    const key = st.won ? 'resultSummaryWon' : 'resultSummaryPlay';
+    return `${t(key, { deal: dealLabel, moves: st.moves, time: formatTime(elapsedSec), score: st.score })}\n${buildShareUrlForState(st)}`;
   }
 
   function buildShareUrlForState(st) {
@@ -5356,7 +5510,7 @@ if (typeof module !== 'undefined' && module.exports) {
 
     el.tableUndoBtn.addEventListener('click', undoMove);
     el.tableHintBtn.addEventListener('click', triggerHint);
-    el.tableNewBtn.addEventListener('click', () => startNewDeal());
+    el.tableNewBtn.addEventListener('click', requestNewDeal);
     el.tableModeBtn.addEventListener('click', openModeDialog);
     $('puzzleHintBtn').addEventListener('click', triggerHint);
 
@@ -5376,7 +5530,7 @@ if (typeof module !== 'undefined' && module.exports) {
       renderActionButtons();
       if (evalEnabled) switchViewTab('eval');
     });
-    el.newRoundBtn.addEventListener('click', () => startNewDeal());
+    el.newRoundBtn.addEventListener('click', requestNewDeal);
     el.modeBtn.addEventListener('click', openModeDialog);
 
     // Side tabs & mobile tabs
@@ -5387,12 +5541,26 @@ if (typeof module !== 'undefined' && module.exports) {
       b.addEventListener('click', () => switchViewTab(b.dataset.tabTarget));
     });
 
-    // Record shortcuts
-    $('dailyBtn').addEventListener('click', startDaily);
+    // Featured modes & Record shortcuts
+    $('dailyBtn').addEventListener('click', () => {
+      if ($('modeDialog')?.open) $('modeDialog').close();
+      startDaily();
+      switchViewTab('table');
+    });
     $('replayDealBtn').addEventListener('click', replayCurrentDeal);
     $('ioBtn').addEventListener('click', openIODialog);
-    $('puzzleBtn').addEventListener('click', openPuzzleDialog);
+    $('puzzleBtn').addEventListener('click', () => {
+      if ($('modeDialog')?.open) $('modeDialog').close();
+      openPuzzleDialog();
+    });
     el.resetStatsBtn.addEventListener('click', () => {
+      if (!resetConfirmTimer) {
+        el.resetStatsBtn.classList.add('confirming');
+        el.resetStatsBtn.textContent = t('confirmReset');
+        resetConfirmTimer = setTimeout(clearResetConfirm, 3000);
+        return;
+      }
+      clearResetConfirm();
       stats.pyramid = emptyBucket();
       stats.all52 = emptyBucket();
       storeSet(STORAGE_STATS, stats);
@@ -5415,29 +5583,20 @@ if (typeof module !== 'undefined' && module.exports) {
         dealMode: $('rDealMode').value,
         reserve: $('rReserve').checked
       });
-      prefs.smartTap = $('smartTapToggle').checked;
-      prefs.felt = $('feltSelect').value;
-      prefs.fourColor = $('fourColorToggle').checked;
       savePrefs();
-      applyAppearance();
       $('modeDialog').close();
       startNewDeal();
     });
     $('dealJumpBtn').addEventListener('click', () => {
       const n = Math.max(1, Math.min(999999999, Math.floor(Number($('dealJumpInput').value) || 1003)));
-      prefs.rules = Core.normalizeRules({
+      const jumpRules = Core.normalizeRules({
         winMode: $('rWinMode').value,
         redeals: Number($('rRedeals').value),
         dealMode: 'random',
         reserve: $('rReserve').checked
       });
-      savePrefs();
       $('modeDialog').close();
-      startGame({ seed: n, rules: prefs.rules });
-    });
-    $('modeDailyBtn').addEventListener('click', () => {
-      $('modeDialog').close();
-      startDaily();
+      startGame({ seed: n, rules: jumpRules });
     });
 
     // Live appearance syncing inside Help dialog
@@ -5477,6 +5636,7 @@ if (typeof module !== 'undefined' && module.exports) {
         historyIdx = res.states.length - 1;
         elapsedSec = res.elapsedSec;
         gameRecorded = Boolean(curState()?.won);
+        if (!gameRecorded && curState() && Core.isDeadlock(curState())) gameRecorded = true;
         clearSelectionAndHint();
         lastEval = null;
         saveSessionSnapshot();
@@ -5492,6 +5652,10 @@ if (typeof module !== 'undefined' && module.exports) {
 
     // Share dialog buttons
     $('shareCopyLinkBtn').addEventListener('click', () => copyText($('shareUrlInput').value));
+    $('shareCopySummaryBtn').addEventListener('click', () => {
+      const st = curState();
+      if (st) copyText(buildResultSummaryText(st));
+    });
     $('shareCopyRecordBtn').addEventListener('click', () => {
       const rec = Core.exportRecord(historyStates[0], historyMoves.slice(0, historyIdx), { elapsedSec, score: curState().score });
       copyText(rec);
@@ -5501,10 +5665,12 @@ if (typeof module !== 'undefined' && module.exports) {
       navigator.share({ title: t('appTitle'), url: $('shareUrlInput').value }).catch(() => {});
     });
 
-    // Global keyboard shortcuts (? help, Esc close dialogs)
+    // Global keyboard shortcuts (? help, Ctrl+Z/Y undo/forward, Space/D draw, H hint, Esc clear selection)
     document.addEventListener('keydown', e => {
       if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-      if (e.key === '?' && !e.ctrlKey && !e.metaKey) {
+      const hasOpenDialog = Boolean(document.querySelector('dialog[open]'));
+      if (e.key === '?' && !e.ctrlKey && !e.metaKey && !hasOpenDialog) {
+        applyAppearance();
         $('helpDialog').showModal();
       } else if (e.key === 'z' && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
         e.preventDefault();
@@ -5512,6 +5678,17 @@ if (typeof module !== 'undefined' && module.exports) {
       } else if ((e.key === 'y' && (e.ctrlKey || e.metaKey)) || (e.key === 'z' && (e.ctrlKey || e.metaKey) && e.shiftKey)) {
         e.preventDefault();
         forwardMove();
+      } else if (!hasOpenDialog && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.key === ' ' || e.key === 'd' || e.key === 'D') {
+          e.preventDefault();
+          handleDrawOrRecycle();
+        } else if (e.key === 'h' || e.key === 'H') {
+          e.preventDefault();
+          triggerHint();
+        } else if (e.key === 'Escape' && (selectedSlot || hintedSlots.size > 0 || hintDraw)) {
+          clearSelectionAndHint();
+          renderTableOnly();
+        }
       }
     });
 
