@@ -129,24 +129,52 @@ try {
   await desk.client.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await wait(800);
 
-  const dInfo = await desk.client.eval(`({
-    lang: document.documentElement.lang,
-    version: document.getElementById('version')?.textContent,
-    overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
-    hasSide: getComputedStyle(document.querySelector('.pane-side')).display !== 'none',
-    mobileTabsHidden: getComputedStyle(document.querySelector('.mobile-tabs')).display === 'none',
-    cardSvgs: document.querySelectorAll('#pyramidStage svg.pcard-svg').length,
-    undoText: document.getElementById('undoBtn')?.textContent,
-    fwdText: document.getElementById('redoBtn')?.textContent,
-    moreAppsHref: document.getElementById('moreAppsLink')?.getAttribute('href'),
-    feedbackHref: document.getElementById('feedbackLink')?.getAttribute('href')
-  })`);
+  const dInfo = await desk.client.eval(`(() => {
+    const pane = document.querySelector('.pane-table').getBoundingClientRect();
+    const topbar = document.querySelector('.topbar').getBoundingClientRect();
+    const side = document.querySelector('.pane-side').getBoundingClientRect();
+    const cardBtn = document.querySelector('#pyramidStage .pyr-card-btn');
+    const cardW = cardBtn ? Math.round(cardBtn.getBoundingClientRect().width) : 0;
+    const tag = document.getElementById('evalStatusTag');
+    const dismiss = document.getElementById('resultDismissBtn');
+    return {
+      lang: document.documentElement.lang,
+      version: document.getElementById('version')?.textContent,
+      overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+      overflowPx: document.documentElement.scrollWidth - window.innerWidth,
+      hasSide: getComputedStyle(document.querySelector('.pane-side')).display !== 'none',
+      mobileTabsHidden: getComputedStyle(document.querySelector('.mobile-tabs')).display === 'none',
+      cardSvgs: document.querySelectorAll('#pyramidStage svg.pcard-svg').length,
+      cardW,
+      paneTop: Math.round(pane.top),
+      paneHeight: Math.round(pane.height),
+      paneWidth: Math.round(pane.width),
+      paneRight: Math.round(pane.right),
+      topbarTop: Math.round(topbar.top),
+      topbarLeft: Math.round(topbar.left),
+      sideLeft: Math.round(side.left),
+      evalTagName: tag?.tagName,
+      dismissTagName: dismiss?.tagName,
+      undoText: document.getElementById('undoBtn')?.textContent,
+      fwdText: document.getElementById('redoBtn')?.textContent,
+      moreAppsHref: document.getElementById('moreAppsLink')?.getAttribute('href'),
+      feedbackHref: document.getElementById('feedbackLink')?.getAttribute('href')
+    };
+  })()`);
   assert.equal(dInfo.lang, 'zh-TW');
   assert.match(dInfo.version, /^v\d{3,} by TaiOne$/);
-  assert.equal(dInfo.overflow, false, 'Desktop horizontal overflow!');
+  assert.equal(dInfo.overflow, false, `Desktop horizontal overflow: ${dInfo.overflowPx}px`);
+  assert.ok(dInfo.overflowPx <= 0, `Desktop horizontal overflow: ${dInfo.overflowPx}px`);
   assert.equal(dInfo.hasSide, true, 'Desktop dual-pane missing!');
   assert.equal(dInfo.mobileTabsHidden, true, 'Mobile tabs must be hidden on desktop!');
   assert.equal(dInfo.cardSvgs, 28, 'Initial pyramid must render 28 cards');
+  assert.ok(Math.abs(dInfo.paneTop - dInfo.topbarTop) <= 2, `Left table must align top with right topbar (pane=${dInfo.paneTop}, topbar=${dInfo.topbarTop})`);
+  assert.ok(dInfo.topbarLeft >= dInfo.paneRight - 2, `Topbar must sit inside right sidebar (topbarLeft=${dInfo.topbarLeft}, paneRight=${dInfo.paneRight})`);
+  assert.ok(dInfo.paneHeight >= 760, `Left table should span full desktop height (got ${dInfo.paneHeight})`);
+  assert.ok(dInfo.paneWidth >= 820, `Left table should take ~65-75% desktop width (got ${dInfo.paneWidth})`);
+  assert.ok(dInfo.cardW >= 92, `Desktop pyramid cards should scale up beyond legacy cap (got ${dInfo.cardW}px)`);
+  assert.equal(dInfo.evalTagName, 'BUTTON', 'evalStatusTag must be a clickable <button>, not a fake <span> pill');
+  assert.equal(dInfo.dismissTagName, 'BUTTON', 'resultDismissBtn must exist as a <button>');
   assert.match(dInfo.undoText, /悔棋/);
   assert.match(dInfo.fwdText, /前進/);
   assert.doesNotMatch(dInfo.fwdText, /重做/);
@@ -165,11 +193,37 @@ try {
   await wait(100);
   assert.equal(await desk.client.eval(`window.PyramidApp.getState().moves`), 1);
 
-  // Enable Eval ("◎ 評估") -> recommendations & ▶ Play 1 Step
+  // Enable Eval ("◎ 評估") -> recommendations & clickable #evalStatusTag toggle
   await desk.client.eval(`document.getElementById('evalToggleBtn').click()`);
   await wait(250);
   const recCnt = await desk.client.eval(`document.querySelectorAll('#evalBody .eval-move-item').length`);
   assert.ok(recCnt >= 1, 'Eval must populate recommendations');
+  const evalOnCheck = await desk.client.eval(`({
+    pressed: document.getElementById('evalStatusTag').getAttribute('aria-pressed'),
+    hasOn: document.getElementById('evalStatusTag').classList.contains('on'),
+    togglePressed: document.getElementById('evalToggleBtn').getAttribute('aria-pressed'),
+    text: document.getElementById('evalStatusTag').textContent
+  })`);
+  assert.equal(evalOnCheck.pressed, 'true');
+  assert.equal(evalOnCheck.hasOn, true);
+  assert.equal(evalOnCheck.togglePressed, 'true');
+  await desk.client.eval(`document.getElementById('evalStatusTag').click()`);
+  await wait(120);
+  const evalOffCheck = await desk.client.eval(`({
+    pressed: document.getElementById('evalStatusTag').getAttribute('aria-pressed'),
+    hasOn: document.getElementById('evalStatusTag').classList.contains('on'),
+    togglePressed: document.getElementById('evalToggleBtn').getAttribute('aria-pressed'),
+    hasEmpty: Boolean(document.querySelector('#evalBody .eval-empty')),
+    text: document.getElementById('evalStatusTag').textContent
+  })`);
+  assert.equal(evalOffCheck.pressed, 'false', 'Clicking evalStatusTag must turn Eval off');
+  assert.equal(evalOffCheck.hasOn, false);
+  assert.equal(evalOffCheck.togglePressed, 'false');
+  assert.equal(evalOffCheck.hasEmpty, true);
+  assert.notEqual(evalOffCheck.text, evalOnCheck.text);
+  await desk.client.eval(`document.getElementById('evalStatusTag').click()`);
+  await wait(150);
+  assert.equal(await desk.client.eval(`document.getElementById('evalStatusTag').getAttribute('aria-pressed')`), 'true');
 
   // Share Dialog QR <svg> check
   await desk.client.eval(`document.getElementById('shareBtn').click()`);
@@ -190,19 +244,66 @@ try {
   await wait(200);
   assert.equal(await desk.client.eval(`!document.getElementById('reserveCell').hidden`), true, 'Reserve slot must appear when Giza variant enabled');
 
-  // Load pz10-symmetric-crown and win via solver / eval step buttons
+  // Load pz10-symmetric-crown: verify pointer-events hit-testing on lower half of unlocked upper cards above empty slots
   await desk.client.eval(`window.PyramidApp.loadPuzzle('pz10-symmetric-crown')`);
   await wait(180);
   await desk.client.eval(`document.getElementById('allowSolverToggle').checked = true; document.getElementById('allowSolverToggle').dispatchEvent(new Event('change'));`);
   await wait(200);
+  let hitTestDone = null;
   for (let i = 0; i < 16; i++) {
     const won = await desk.client.eval(`window.PyramidApp.getState().won`);
     if (won) break;
+    if (!hitTestDone) {
+      const ht = await desk.client.eval(`(() => {
+        const emptySlots = [...document.querySelectorAll('#pyramidStage .pyr-slot.is-empty')];
+        const emptyIsolationOk = emptySlots.every(s => {
+          const cs = getComputedStyle(s);
+          return cs.pointerEvents === 'none' && cs.zIndex === '0';
+        });
+        const exposedUpper = [...document.querySelectorAll('#pyramidStage .pyr-card-btn.exposed')].filter(b => {
+          const idx = Number(b.dataset.slot.slice(1));
+          return idx < 21;
+        });
+        if (!exposedUpper.length) return null;
+        const btn = exposedUpper[exposedUpper.length - 1];
+        const rect = btn.getBoundingClientRect();
+        const x = rect.left + rect.width * 0.5;
+        const y = rect.bottom - rect.height * 0.14;
+        const topEl = document.elementFromPoint(x, y);
+        return {
+          slot: btn.dataset.slot,
+          emptyCount: emptySlots.length,
+          emptyIsolationOk,
+          rowPe: getComputedStyle(btn.closest('.pyr-row-flex')).pointerEvents,
+          slotPe: getComputedStyle(btn.closest('.pyr-slot')).pointerEvents,
+          hitOk: topEl === btn || btn.contains(topEl),
+          hitDesc: topEl ? (topEl.tagName + '#' + topEl.id + '.' + [...topEl.classList].join('.')) : 'null'
+        };
+      })()`);
+      if (ht) {
+        assert.equal(ht.emptyIsolationOk, true, 'Empty pyramid slots must have pointer-events:none and z-index:0');
+        assert.equal(ht.rowPe, 'none', 'pyr-row-flex must have pointer-events:none');
+        assert.equal(ht.slotPe, 'none', 'pyr-slot must have pointer-events:none');
+        assert.equal(ht.hitOk, true, `Lower half of unlocked ${ht.slot} blocked by ${ht.hitDesc}`);
+        hitTestDone = ht;
+      }
+    }
     await desk.client.eval(`document.querySelector('#evalBody .eval-move-item')?.click()`);
     await wait(100);
   }
+  assert.ok(hitTestDone, 'Must verify hit-testing on at least one unlocked upper pyramid card');
   assert.equal(await desk.client.eval(`window.PyramidApp.getState().won`), true, 'Must win pz10-symmetric-crown via eval moves');
   assert.equal(await desk.client.eval(`!document.getElementById('roundResult').hidden`), true);
+
+  // Dismiss victory overlay via × close button and verify it stays hidden after re-render
+  await desk.client.eval(`document.getElementById('resultDismissBtn').click()`);
+  await wait(120);
+  assert.equal(await desk.client.eval(`document.getElementById('roundResult').hidden`), true, '× button must close result overlay');
+  await desk.client.eval(`document.getElementById('evalStatusTag').click()`);
+  await wait(100);
+  assert.equal(await desk.client.eval(`document.getElementById('roundResult').hidden`), true, 'Result overlay must stay dismissed after UI toggle');
+  await desk.client.eval(`document.getElementById('evalStatusTag').click()`);
+  await wait(100);
 
   // Record Export -> Paste Import roundtrip via #ioDialog
   await desk.client.eval(`document.getElementById('ioBtn').click()`);
@@ -285,7 +386,7 @@ try {
   assert.match(await off.client.eval(`document.getElementById('feedbackLink')?.getAttribute('href')`), /^https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?app=pyramid-solitaire/);
 
   assert.equal(errors.length, 0, 'Browser errors:\n' + errors.join('\n'));
-  console.log(`PASS e2e-edge: desktop(1280x800)=0px, mobile(390x844)=${mInfo.overflowTable}px (7cols=${mInfo.row6MinW}px, 3tabs), pz10-win=OK, qr-svg=${qrCheck.w}x${qrCheck.h}, reserve/undo/fwd/io/deeplink/de/ar/offline=OK, errors=0`);
+  console.log(`PASS e2e-edge: desktop(1280x800)=0px (pane=${dInfo.paneWidth}x${dInfo.paneHeight}, cardW=${dInfo.cardW}px, topAligned), hitTest(${hitTestDone.slot})=OK, evalPillToggle=OK, resultDismiss=OK, mobile(390x844)=${mInfo.overflowTable}px (7cols=${mInfo.row6MinW}px, 3tabs), pz10-win=OK, qr-svg=${qrCheck.w}x${qrCheck.h}, reserve/undo/fwd/io/deeplink/de/ar/offline=OK, errors=0`);
 } catch (err) {
   console.error('FAIL e2e-edge:', err?.stack || err);
   process.exitCode = 1;

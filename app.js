@@ -89,6 +89,7 @@
   let timerHandle = null;
   let gameRecorded = false;
   let toastTimer = null;
+  let resultDismissed = false;
   let resetConfirmTimer = null;
   let newConfirmTimer = null;
 
@@ -125,6 +126,7 @@
     roundResult: $('roundResult'),
     resultHeadline: $('resultHeadline'),
     resultSub: $('resultSub'),
+    resultDismissBtn: $('resultDismissBtn'),
     resultUndoBtn: $('resultUndoBtn'),
     resultNextBtn: $('resultNextBtn'),
     resultReplayBtn: $('resultReplayBtn'),
@@ -241,6 +243,7 @@
     }
     el.language.setAttribute('aria-label', d.language);
     el.levelSelect.setAttribute('aria-label', d.levelLabel);
+    el.resultDismissBtn?.setAttribute('aria-label', d.close);
     updateFeedbackLink();
     if (historyStates.length) renderAll();
   }
@@ -403,6 +406,7 @@
     recordAbandonIfInProgress();
     clearNewConfirm();
     clearSelectionAndHint();
+    resultDismissed = false;
     const init = Core.createGame(opts);
     historyStates = [init];
     historyMoves = [];
@@ -459,6 +463,7 @@
     recordAbandonIfInProgress();
     clearNewConfirm();
     clearSelectionAndHint();
+    resultDismissed = false;
     historyStates = [Core.cloneState(init)];
     historyMoves = [];
     historyIdx = 0;
@@ -508,6 +513,7 @@
     historyIdx = historyStates.length - 1;
 
     clearSelectionAndHint();
+    resultDismissed = false;
     lastEval = null;
     if (mv.type === 'pair') {
       showToast(t('pairedToast', { pair: `${Cards.cardLabel(prevCardA)} + ${Cards.cardLabel(prevCardB)}` }));
@@ -524,6 +530,7 @@
     if (historyIdx <= 0) return;
     historyIdx--;
     clearSelectionAndHint();
+    resultDismissed = false;
     lastEval = null;
     saveSessionSnapshot();
     renderAll();
@@ -533,6 +540,7 @@
     if (historyIdx >= historyStates.length - 1) return;
     historyIdx++;
     clearSelectionAndHint();
+    resultDismissed = false;
     lastEval = null;
     saveSessionSnapshot();
     renderAll();
@@ -666,15 +674,17 @@
     const wrap = el.pyramidWrap;
     if (!wrap) return;
     const availW = Math.max(240, wrap.clientWidth - 2);
-    const availH = Math.max(180, wrap.clientHeight - 4);
     const isNarrow = availW < 420;
     const gap = isNarrow ? 3 : 6;
-    // Card width constrained by 7 columns on base row AND by 7-row overlapping height
     const maxWByWidth = Math.floor((availW - gap * 6) / 7);
-    // Total height = cardH + 6 * cardH * 0.48 = 3.88 * cardH (cardH = cardW * 1.42)
     const overlapFactor = isNarrow ? 0.50 : 0.44;
-    const maxWByHeight = Math.floor(availH / (1.42 * (1 + 6 * overlapFactor)));
-    const cardW = Math.max(36, Math.min(92, maxWByWidth, maxWByHeight));
+    const dockEl = document.getElementById('pyramidDock');
+    const prelimDockW = Math.max(48, Math.min(isNarrow ? 64 : 96, maxWByWidth + (isNarrow ? 8 : -8)));
+    dockEl?.style.setProperty('--dock-card-w', prelimDockW + 'px');
+    // Re-read available height after dock sizing settles so pyramid never clips vertically
+    const availH = Math.max(180, wrap.clientHeight - 8);
+    const maxWByHeight = Math.floor(availH / (1.4285 * (1 + 6 * overlapFactor)));
+    const cardW = Math.max(36, Math.min(144, maxWByWidth, maxWByHeight));
     const cardH = Math.round(cardW * 1.4285);
     const overlapPx = -Math.round(cardH * (1 - overlapFactor));
 
@@ -682,8 +692,8 @@
     el.pyramidStage.style.setProperty('--pyr-gap', gap + 'px');
     el.pyramidStage.style.setProperty('--pyr-overlap', overlapPx + 'px');
 
-    const dockW = Math.max(48, Math.min(82, cardW + (isNarrow ? 8 : 0)));
-    document.getElementById('pyramidDock')?.style.setProperty('--dock-card-w', dockW + 'px');
+    const dockW = Math.max(48, Math.min(isNarrow ? 82 : 96, isNarrow ? cardW + 8 : Math.min(cardW, 96)));
+    dockEl?.style.setProperty('--dock-card-w', dockW + 'px');
   }
 
   function renderActionButtons() {
@@ -694,6 +704,7 @@
     el.tableUndoBtn.disabled = !canUndo;
     el.redoBtn.disabled = !canRedo;
     el.evalToggleBtn.setAttribute('aria-pressed', String(evalEnabled));
+    el.evalStatusTag.setAttribute('aria-pressed', String(evalEnabled));
     el.evalStatusTag.textContent = evalEnabled ? t('evalOn') : t('evalOff');
     el.evalStatusTag.classList.toggle('on', evalEnabled);
     if (!st) return;
@@ -747,6 +758,7 @@
         cell.className = 'pyr-slot';
 
         if (cardId < 0) {
+          cell.classList.add('is-empty');
           const empty = document.createElement('div');
           empty.className = 'pyr-slot-empty';
           cell.append(empty);
@@ -836,14 +848,14 @@
 
     // Result Overlay (Won OR Stuck/Deadlock)
     const stuck = Core.isDeadlock(st);
-    if (st.won) {
+    if (st.won && !resultDismissed) {
       el.roundResult.hidden = false;
       el.resultHeadline.textContent = t('wonTitle');
       const dealLabel = st.mode === 'puzzle' ? (Core.findPuzzle(st.puzzleId) ? t(Core.findPuzzle(st.puzzleId).titleKey) : st.puzzleId)
         : (st.mode === 'daily' ? `${t('modeDaily')} ${st.dailyKey}` : `#${st.seed}`);
       el.resultSub.textContent = t('wonSub', { deal: dealLabel, moves: st.moves, time: formatTime(elapsedSec), score: st.score });
       el.resultUndoBtn.hidden = true;
-    } else if (stuck) {
+    } else if (stuck && !resultDismissed) {
       el.roundResult.hidden = false;
       el.resultHeadline.textContent = t('stuckTitle');
       el.resultSub.textContent = t('stuckSub', { left: pLeft });
@@ -898,6 +910,7 @@
       li.addEventListener('click', () => {
         historyIdx = i + 1;
         clearSelectionAndHint();
+        resultDismissed = false;
         lastEval = null;
         saveSessionSnapshot();
         renderAll();
@@ -1193,21 +1206,27 @@
     $('puzzleHintBtn').addEventListener('click', triggerHint);
 
     // Result overlay
+    el.resultDismissBtn?.addEventListener('click', () => {
+      resultDismissed = true;
+      el.roundResult.hidden = true;
+    });
     el.resultUndoBtn.addEventListener('click', undoMove);
     el.resultNextBtn.addEventListener('click', () => startNewDeal());
     el.resultReplayBtn.addEventListener('click', replayCurrentDeal);
     el.resultShareBtn.addEventListener('click', () => openShareDialog());
 
     // Side toolbar
-    el.undoBtn.addEventListener('click', undoMove);
-    el.redoBtn.addEventListener('click', forwardMove);
-    el.evalToggleBtn.addEventListener('click', () => {
+    function toggleEval() {
       evalEnabled = !evalEnabled;
       lastEval = null;
       renderEvalPanel();
       renderActionButtons();
       if (evalEnabled) switchViewTab('eval');
-    });
+    }
+    el.undoBtn.addEventListener('click', undoMove);
+    el.redoBtn.addEventListener('click', forwardMove);
+    el.evalToggleBtn.addEventListener('click', toggleEval);
+    el.evalStatusTag.addEventListener('click', toggleEval);
     el.newRoundBtn.addEventListener('click', requestNewDeal);
     el.modeBtn.addEventListener('click', openModeDialog);
 
@@ -1316,6 +1335,7 @@
         gameRecorded = Boolean(curState()?.won);
         if (!gameRecorded && curState() && Core.isDeadlock(curState())) gameRecorded = true;
         clearSelectionAndHint();
+        resultDismissed = false;
         lastEval = null;
         saveSessionSnapshot();
         $('ioStatus').textContent = t('recordLoaded');
@@ -1363,6 +1383,9 @@
         } else if (e.key === 'h' || e.key === 'H') {
           e.preventDefault();
           triggerHint();
+        } else if (e.key === 'Escape' && !el.roundResult.hidden) {
+          resultDismissed = true;
+          el.roundResult.hidden = true;
         } else if (e.key === 'Escape' && (selectedSlot || hintedSlots.size > 0 || hintDraw)) {
           clearSelectionAndHint();
           renderTableOnly();

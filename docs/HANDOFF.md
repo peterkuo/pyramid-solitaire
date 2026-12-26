@@ -125,3 +125,10 @@ node tools/catalog.mjs --refresh
 - **P2 手感與視覺打磨**：
   - 補齊鍵盤快捷鍵（`Space`/`D` 抽牌或重翻、`H` 提示、`Esc` 取消選牌／清除提示）、`#stockSlot` 牌庫疊層陰影、`linen` 主題鎖定牌對比與誤點微震提示、`#shareDialog` 一鍵「複製戰績文案」按鈕，並同步更新 `locales.js` 18 語系與重建 `offline.html`。
 - **全套驗收（全過，0 error）**：`verify.mjs`（16/16）、`stability-lint`（0 error / 0 warn）、`stability-smoke`（5/5）、`state-test.mjs`（1000 games, 0 errors）、`test-differential.mjs`（85,669 checks）、`test-properties.mjs`（210 checks）、`test-record-share.mjs`、`test-mutation.mjs`（12/12 KILLED）、`test-e2e-edge.mjs`（桌機／手機 0px 溢出、7cols=49px、0 error）。
+
+## 版面與互動新規範對齊（2026-12-27）
+- **桌機 `>= 960px` 左側 100% 全滿屏大牌桌**：`style.css` 新增 `@media (min-width: 960px)` CSS Grid ＋ `.workspace { display: contents }`，將 `.topbar` 收進右側欄（`308px–344px`）最上方（零重複 DOM id，不影響手機頂列）；移除 `.pyramid-stage` `720px` 寬度上限，並將 `app.js` `updatePyramidGeometry()` 之 `cardW` 上限放寬至 `144px`（`dockW` 上限 `96px`，先定 dock 再重讀可用高度防止首幀裁切）。實測 `1280×800` 左側牌桌 `912×782` 頂部與 `.topbar` 對齊、`cardW=97px`、0px 溢出。
+- **單人紙牌方位標示**：本專案為單人紙牌，依規範略過多人家別方位標示。
+- **疊牌與空槽零遮擋（Pointer-Events Isolation）**：`.pyr-row`、`.pyr-row-flex`、`.pyr-slot`、`.pyr-slot-empty` 一律 `pointer-events: none`，空槽於 `app.js` 加上 `.is-empty` 並設 `z-index: 0`，僅 `.pyr-card-btn` 設 `pointer-events: auto`。於 `tools/test-e2e-edge.mjs` 新增 `document.elementFromPoint(x, y)` 驗證解鎖上層牌（`p14`）下半部可正確命中。
+- **消滅偽按鈕 ＋ 結算彈窗 `×` 關閉鍵**：`#evalStatusTag` 由 `<span>` 改為可點擊切換的 `<button type="button" aria-pressed="...">`（共用 `toggleEval()`，更新樣式與無障礙狀態）；`#roundResult` 新增低調 RTL 安全之 `#resultDismissBtn`（`×`）與 `resultDismissed` 狀態旗標（亦支援 `Esc` 關閉，重render不彈回，新局／重玩／移動／悔棋／前進／匯入時重設），並隨 18 語系同步 `aria-label`。
+- **重建與驗證結果（全過）**：`node tools/offline.mjs`、`node --test tools/verify.mjs`（16/16 pass）、`stability-lint`（0 error / 0 warn）、`node tools/test-e2e-edge.mjs`（桌機 `1280×800` `0px`／`pane=912x782`／`cardW=97px`／`topAligned`、`hitTest(p14)=OK`、`evalPillToggle=OK`、`resultDismiss=OK`、手機 `390×844` `0px`／`7cols=49px`、`errors=0`）。
