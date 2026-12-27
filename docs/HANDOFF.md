@@ -132,3 +132,8 @@ node tools/catalog.mjs --refresh
 - **疊牌與空槽零遮擋（Pointer-Events Isolation）**：`.pyr-row`、`.pyr-row-flex`、`.pyr-slot`、`.pyr-slot-empty` 一律 `pointer-events: none`，空槽於 `app.js` 加上 `.is-empty` 並設 `z-index: 0`，僅 `.pyr-card-btn` 設 `pointer-events: auto`。於 `tools/test-e2e-edge.mjs` 新增 `document.elementFromPoint(x, y)` 驗證解鎖上層牌（`p14`）下半部可正確命中。
 - **消滅偽按鈕 ＋ 結算彈窗 `×` 關閉鍵**：`#evalStatusTag` 由 `<span>` 改為可點擊切換的 `<button type="button" aria-pressed="...">`（共用 `toggleEval()`，更新樣式與無障礙狀態）；`#roundResult` 新增低調 RTL 安全之 `#resultDismissBtn`（`×`）與 `resultDismissed` 狀態旗標（亦支援 `Esc` 關閉，重render不彈回，新局／重玩／移動／悔棋／前進／匯入時重設），並隨 18 語系同步 `aria-label`。
 - **重建與驗證結果（全過）**：`node tools/offline.mjs`、`node --test tools/verify.mjs`（16/16 pass）、`stability-lint`（0 error / 0 warn）、`node tools/test-e2e-edge.mjs`（桌機 `1280×800` `0px`／`pane=912x782`／`cardW=97px`／`topAligned`、`hitTest(p14)=OK`、`evalPillToggle=OK`、`resultDismiss=OK`、手機 `390×844` `0px`／`7cols=49px`、`errors=0`）。
+
+## Wave 2 撲克規範收官對齊（`v004`｜2026-12-27）
+- **註記**：純單人接龍，依指示不加 P2P 連線大廳或多人側欄；`.pyr-slot` 指標隔離已確認生效（`hitTest(p14)=OK`）。
+- **對齊項目**：`R163` 綠絨桌校準護眼配色（6 色票＋自訂 `<input type="color">`＋深色 token 化＋`localStorage` 持久化）、`R095`（移除 `t()` 原始 key fallback）、`R100`（語系移入 `#helpDialog`）、`R105`/`R154`/`R168`（`#helpDialog` 置首＋移除 `querySelector('dialog[open]')`），重建 `offline.html`。
+- **驗證結果**：`verify.mjs` 16/16、`test-differential`、`test-properties`、`test-record-share`、`test-e2e-edge`（含 R115 `setDownloadBehavior: deny`、R100/R163/R168 斷言）、`stability-lint` **0 error / 0 warn**、`stability-smoke` **8/8** 全數通過。
